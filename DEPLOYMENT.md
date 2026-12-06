@@ -14,8 +14,8 @@ For active development, warehouse terminals, and customer service workstations:
 
 1. **Clone the Repository**:
    ```bash
-   git clone https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser.git
-   cd chrome-extension-delivery-parser
+   git clone https://github.com/Sajid-ul-Islam/deen-delivery-parser.git
+   cd deen-delivery-parser
    ```
 2. **Configure Runtime Credentials (Zero Node.js Required!)**:
    - The extension auto-syncs credentials directly from an active `deencommerce.com/wp-admin` session via the **🌐 Store Connect** tab in the extension popup.
@@ -34,7 +34,7 @@ For active development, warehouse terminals, and customer service workstations:
    - Navigate to `chrome://extensions/`.
    - Enable **Developer mode** toggle in the top-right corner.
    - Click **Load unpacked** (top-left).
-   - Select the `chrome-extension-delivery-parser` directory.
+   - Select the `deen-delivery-parser` directory.
    - Pin the **DEEN Delivery Parser** icon to your Chrome toolbar.
 
 ---
@@ -72,7 +72,7 @@ When creating a release zip bundle for Chrome Web Store submission or internal d
 
 ### Production Package Inclusions
 ```text
-chrome-extension-delivery-parser/
+deen-delivery-parser/
 ├── manifest.json
 ├── background.js
 ├── parser.js

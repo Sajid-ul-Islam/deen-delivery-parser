@@ -3,7 +3,7 @@ set -e
 
 echo "==================================================================="
 echo "  DEEN Delivery Parser - 1-Click Extension Updater"
-echo "  Repository: Sajid-ul-Islam/chrome-extension-delivery-parser"
+echo "  Repository: Sajid-ul-Islam/deen-delivery-parser"
 echo "==================================================================="
 echo ""
 
@@ -20,9 +20,9 @@ else
     echo "[*] Downloading latest ZIP from GitHub..."
     TMP_DIR=$(mktemp -d)
     ZIP_PATH="$TMP_DIR/update.zip"
-    curl -fsSL "https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/archive/refs/heads/main.zip" -o "$ZIP_PATH"
+    curl -fsSL "https://github.com/Sajid-ul-Islam/deen-delivery-parser/archive/refs/heads/main.zip" -o "$ZIP_PATH"
     unzip -q "$ZIP_PATH" -d "$TMP_DIR"
-    cp -R "$TMP_DIR/chrome-extension-delivery-parser-main/"* "$SCRIPT_DIR/"
+    cp -R "$TMP_DIR/deen-delivery-parser-main/"* "$SCRIPT_DIR/"
     rm -rf "$TMP_DIR"
     echo ""
     echo "[SUCCESS] Extension files updated to latest version!"

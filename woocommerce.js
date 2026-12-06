@@ -321,17 +321,25 @@
     if (Array.isArray(rawItems) && rawItems.length > 0) {
       rawItems.forEach(it => {
         let itemName = (it.name || it.product_name || "").trim();
+        let itemSku = String(it.sku || it.product_sku || it.item_sku || "").trim();
         const vars = [];
         const metas = it.meta_data || it.item_meta || it.meta || [];
         if (Array.isArray(metas)) {
           metas.forEach(m => {
             const k = (m.key || m.label || "").replace(/^pa_/, "").replace(/:$/, "").trim();
             const v = String(m.value || m.display_value || "").trim();
-            if (/^(?:sku|id|cost|vendor|দাম)/i.test(k)) return;
+            if (/^_?sku$/i.test(k)) {
+              if (v && !itemSku && !/^(?:n\/?a|none|null|-)$/i.test(v)) itemSku = v;
+              return;
+            }
+            if (/^(?:id|cost|vendor|দাম)/i.test(k)) return;
             if (v && !/^(?:sku|id):/i.test(v)) {
               vars.push(`${k}: ${v}`);
             }
           });
+        }
+        if (!itemSku && itemName) {
+          itemSku = extractItemSku(itemName, it);
         }
         const cleanVars = vars.filter(v => {
           const trimmed = v.trim();
@@ -360,7 +368,7 @@
         if (!unitPrice && total && qty) unitPrice = Math.round(Number(total) / qty).toString();
         if (!total && unitPrice && qty) total = (Number(unitPrice) * qty).toString();
 
-        items.push({ name: itemName, qty, unitPrice, total });
+        items.push({ name: itemName, sku: itemSku || "", qty, unitPrice, total });
       });
     }
 
@@ -554,16 +562,21 @@
         itemName = itemName.replace(/\s*(?:&times;|×|x|\*)\s*\d+$/i, "").trim();
         if (isExcludedMetaOrButtonRow(null, itemName)) return;
 
-        // Variations / sizes
+        // Variations / sizes & SKU
         const metaMatches = rowHtml.match(/<strong[^>]*>([^<]+)<\/strong>[\s\S]*?<p>([^<]+)<\/p>/gi) || [];
         const vars = [];
+        let itemSku = "";
         metaMatches.forEach(m => {
           const lblM = m.match(/<strong[^>]*>([^<]+)<\/strong>/i);
           const valM = m.match(/<p>([^<]+)<\/p>/i);
           if (lblM && valM) {
             const lbl = lblM[1].replace(/:$/, "").trim();
             const val = valM[1].trim();
-            if (!/^(?:SKU|ID|Cost)/i.test(lbl)) vars.push(`${lbl}: ${val}`);
+            if (/^_?sku$/i.test(lbl)) {
+              if (val && !itemSku && !/^(?:n\/?a|none|null|-)$/i.test(val)) itemSku = val;
+              return;
+            }
+            if (!/^(?:ID|Cost)/i.test(lbl)) vars.push(`${lbl}: ${val}`);
           }
         });
         const metaTableRows = rowHtml.match(/<(?:tr|nested-tr)[^>]*>[\s\S]*?<th[^>]*>([^<]+)<\/th>[\s\S]*?<td[^>]*>([^<]+)<\/td>[\s\S]*?<\/(?:tr|nested-tr)>/gi) || [];
@@ -573,11 +586,23 @@
           if (mth && mtd) {
             const k = mth[1].replace(/:$/, "").trim();
             const v = mtd[1].trim();
-            if (!/^(?:SKU|ID|Cost)/i.test(k) && !vars.some(x => x.startsWith(k))) {
+            if (/^_?sku$/i.test(k)) {
+              if (v && !itemSku && !/^(?:n\/?a|none|null|-)$/i.test(v)) itemSku = v;
+              return;
+            }
+            if (!/^(?:ID|Cost)/i.test(k) && !vars.some(x => x.startsWith(k))) {
               vars.push(`${k}: ${v}`);
             }
           }
         });
+        if (!itemSku) {
+          const skuDivM = rowHtml.match(/<[^>]*class=['"][^'"]*wc-order-item-sku[^'"]*['"][^>]*>([\s\S]*?)<\/(?:div|span|td|p)>/i) ||
+                          rowHtml.match(/\b(?:Product\s*)?SKU\s*[:ঃ#-]\s*([A-Za-z0-9._\/-]+)/i);
+          if (skuDivM) {
+            const stripped = cleanHtmlEntities(skuDivM[1].replace(/<[^>]+>/g, " ")).replace(/^SKU\s*[:ঃ#-]?\s*/i, "").trim();
+            if (stripped && !/^(?:n\/?a|none|null|-)$/i.test(stripped)) itemSku = stripped;
+          }
+        }
         const cleanVars = vars.filter(v => {
           const trimmed = v.trim();
           const valOnly = trimmed.replace(/^[^:]+:\s*/, "").trim();
@@ -625,7 +650,7 @@
         if (!lineTotal && unitPrice && qty) lineTotal = (Number(unitPrice) * qty).toString();
         if (!unitPrice && lineTotal && qty) unitPrice = Math.round(Number(lineTotal) / qty).toString();
 
-        items.push({ name: itemName, qty, unitPrice, total: lineTotal });
+        items.push({ name: itemName, sku: itemSku || "", qty, unitPrice, total: lineTotal });
       });
 
       let parsed = { district: "", zone: "", streetAddress: address };
@@ -810,6 +835,7 @@
         if (!nameEl) return;
         const itemName = extractItemNameWithSize(nameEl, row);
         if (!itemName || isExcludedMetaOrButtonRow(row, itemName)) return;
+        const itemSku = extractItemSku(nameEl, row);
 
         let qty = 1;
         const qtyInput = row.querySelector("input.quantity, .quantity input, input[name*='order_item_qty']");
@@ -873,6 +899,7 @@
 
         items.push({
           name: itemName,
+          sku: itemSku || "",
           qty: qty,
           unitPrice: unitPrice,
           total: lineTotal
@@ -1274,11 +1301,12 @@
         itemNodes.forEach(inEl => {
           let iName = typeof extractItemNameWithSize === "function" ? extractItemNameWithSize(inEl, inEl) : (inEl.textContent || inEl.innerText || "").split("\n")[0].trim();
           if (iName) {
+            const iSku = extractItemSku(inEl, inEl);
             let iQty = 1;
             const asciiItemText = bengaliToAsciiDigits(inEl.textContent || "");
             const qm = asciiItemText.match(/(?:x|×|\*)\s*(\d+)/i) || asciiItemText.match(/(\d+)\s*(?:pcs|পিস|টি)/i);
             if (qm) iQty = parseInt(qm[1], 10);
-            items.push({ name: iName, qty: iQty, total: "" });
+            items.push({ name: iName, sku: iSku || "", qty: iQty, total: "" });
           }
         });
       } else {
@@ -1513,6 +1541,14 @@
   }
 
   /**
+   * Extract Product SKU from string, item meta object, or WooCommerce DOM element
+   */
+  function extractItemSku(source, context) {
+    if (typeof _parser.extractItemSku === "function") return _parser.extractItemSku(source, context);
+    return "";
+  }
+
+  /**
    * Normalize and sanitize customer and order details
    */
   function normalizeCustomerAndOrderData(rawDetails) {
@@ -1679,6 +1715,7 @@
       if (!nameEl) return;
       let itemName = extractItemNameWithSize(nameEl, row);
       if (!itemName || isExcludedMetaOrButtonRow(row, itemName)) return;
+      const itemSku = extractItemSku(nameEl, row);
 
       const cells = Array.from(row.children || []).filter(el => el.tagName && el.tagName.toUpperCase() === "TD");
 
@@ -1714,7 +1751,7 @@
         total = (Number(unitPrice) * qty).toString();
       }
 
-      items.push({ name: itemName, qty, unitPrice, total });
+      items.push({ name: itemName, sku: itemSku || "", qty, unitPrice, total });
     });
 
     // 5. Total COD Amount (with Bengali numeral [০-৯] support)
@@ -1857,13 +1894,49 @@
       items[0].unitPrice = effectiveCod;
     }
 
+    /**
+     * Resolve primary item title & secondary sub-line (variant + SKU) cleanly without duplicating logic
+     */
+    const resolveReceiptItemLines = (item, maxNameWidth) => {
+      let itName = (item.name || "").trim();
+      let subParts = [];
+
+      if (itName.includes("\n")) {
+        const parts = itName.split("\n").map(p => p.trim()).filter(Boolean);
+        itName = parts[0] || "";
+        for (let i = 1; i < parts.length; i++) {
+          if (!/^SKU\s*[:ঃ#-]?/i.test(parts[i])) {
+            subParts.push(parts[i]);
+          }
+        }
+      } else if (itName.includes("(") && itName.includes(")")) {
+        if (ctx.measureText && ctx.measureText(itName).width > maxNameWidth) {
+          const m = itName.match(/^(.*?)\s*(\([^\)]+\))$/);
+          if (m) {
+            itName = m[1].trim();
+            subParts.push(m[2].trim());
+          }
+        }
+      }
+
+      const rawSku = item.sku ? String(item.sku).trim() : extractItemSku(item.name || "", item);
+      if (rawSku) {
+        subParts.push(`SKU: ${rawSku}`);
+      }
+
+      const subLine = subParts.filter(Boolean).join("  •  ");
+      return { itName, subLine };
+    };
+
+    const maxNameWidth = width - 250; // 390px
+    const preparedItems = items.map(it => Object.assign({}, it, resolveReceiptItemLines(it, maxNameWidth)));
+
     const headerHeight = 90;
     const customerSectionHeight = 110;
     const tableHeaderHeight = 46;
     let totalItemsHeight = 0;
-    items.forEach(it => {
-      const nm = (it.name || "").trim();
-      totalItemsHeight += (nm.length > 35 || nm.includes("\n") || (nm.includes("(") && nm.length > 25)) ? 36 : 28;
+    preparedItems.forEach(it => {
+      totalItemsHeight += it.subLine ? 38 : 28;
     });
     const itemsHeight = Math.max(totalItemsHeight + 8, 40);
     const subtotalBreakdownHeight = 36;
@@ -1947,7 +2020,7 @@
     // Subtitle: Order ID & Date
     const dateStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#64748b";
+    ctx.fillStyle = "#475569";
     ctx.fillText(`Order #${details.orderId || "N/A"}  •  Date: ${dateStr}`, textStartX, 56);
 
     // Order Confirmation Badge (Right Side)
@@ -1958,7 +2031,7 @@
     roundRect(ctx, width - 24 - badgeWidth, 22, badgeWidth, 24, 12, true, false);
     ctx.strokeStyle = "#FF6000";
     roundRect(ctx, width - 24 - badgeWidth, 22, badgeWidth, 24, 12, false, true);
-    ctx.fillStyle = "#EA580C";
+    ctx.fillStyle = "#c2410c";
     ctx.fillText(badgeText, width - 24 - badgeWidth + 8, 38);
 
     // Header separator
@@ -1971,7 +2044,7 @@
     // 2. Customer Information Section
     let curY = 98;
     ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#EA580C";
+    ctx.fillStyle = "#c2410c";
     ctx.fillText("CUSTOMER & DELIVERY DETAILS", 24, curY);
 
     curY += 20;
@@ -1979,7 +2052,7 @@
     ctx.fillStyle = "#0f172a";
     ctx.fillText(`Name: ${details.name || "Customer"}`, 24, curY);
 
-    ctx.fillStyle = "#EA580C";
+    ctx.fillStyle = "#c2410c";
     ctx.fillText(`Phone: ${details.phone || "N/A"}`, width / 2, curY);
 
     curY += 20;
@@ -2033,24 +2106,9 @@
     curY += 44;
 
     // Items rows
-    items.forEach((item) => {
-      const maxNameWidth = width - 250; // 390px
-      let itName = (item.name || "").trim();
-      let subLine = "";
-
-      if (itName.includes("\n")) {
-        const parts = itName.split("\n");
-        itName = parts[0];
-        subLine = parts.slice(1).join(", ");
-      } else if (itName.includes("(") && itName.includes(")")) {
-        if (ctx.measureText && ctx.measureText(itName).width > maxNameWidth) {
-          const m = itName.match(/^(.*?)\s*(\([^\)]+\))$/);
-          if (m) {
-            itName = m[1].trim();
-            subLine = m[2].trim();
-          }
-        }
-      }
+    preparedItems.forEach((item) => {
+      let itName = item.itName;
+      let subLine = item.subLine;
 
       ctx.font = "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
       ctx.fillStyle = "#0f172a";
@@ -2063,8 +2121,8 @@
       ctx.fillText(itName, 36, curY);
 
       if (subLine) {
-        ctx.font = "500 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-        ctx.fillStyle = "#EA580C"; // Highlight size/attribute in DEEN orange
+        ctx.font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillStyle = "#c2410c"; // Highlight SKU & size/attribute in WCAG AA compliant DEEN orange
         if (ctx.measureText && ctx.measureText(subLine).width > maxNameWidth) {
           while (ctx.measureText(subLine + "...").width > maxNameWidth && subLine.length > 5) {
             subLine = subLine.slice(0, -1);
@@ -2075,13 +2133,13 @@
       }
 
       // Qty
-      ctx.fillStyle = "#64748b";
+      ctx.fillStyle = "#475569";
       ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
       ctx.fillText(`x ${item.qty || 1}`, width - 235, curY);
 
       // Unit Price
       ctx.textAlign = "right";
-      ctx.fillStyle = "#64748b";
+      ctx.fillStyle = "#475569";
       let uPrice = item.unitPrice || (item.total && item.qty ? Math.round(Number(item.total) / Number(item.qty)).toString() : item.total || "");
       if (!uPrice || uPrice === "-" || uPrice === "0") {
         if (item.total && Number(item.total) > 0) {
@@ -2110,7 +2168,7 @@
       ctx.fillText(lTotal && lTotal !== "-" ? `৳${lTotal}` : "-", width - 36, curY);
       ctx.textAlign = "left";
 
-      curY += subLine ? 36 : 28;
+      curY += subLine ? 38 : 28;
     });
 
     curY += 4;
@@ -2119,7 +2177,7 @@
     const isOutside = details.isOutsideDhaka;
     let feeCalc = isFree ? 0 : (isOutside ? (Number(cfg.outsideDhakaFee) || 90) : (Number(cfg.insideDhakaFee) || 50));
     ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#64748b";
+    ctx.fillStyle = "#475569";
     let subtotalVal = details.subtotal;
     if ((!subtotalVal || subtotalVal === "0" || subtotalVal === details.cod) && details.cod && Number(details.cod) > feeCalc) {
       if (items.length > 0 && items.every(it => it.total && Number(it.total) > 0)) {
@@ -2162,11 +2220,11 @@
     ctx.lineWidth = 1;
 
     ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#EA580C";
+    ctx.fillStyle = "#c2410c";
     ctx.fillText("CASH ON DELIVERY (COD)", 40, curY + 22);
 
     ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#64748b";
+    ctx.fillStyle = "#475569";
     let codSubtitle = "Pay upon receiving your parcel";
     if (details.advancePaid && Number(details.advancePaid) > 0) {
       codSubtitle = `Advance ৳${details.advancePaid} paid via ${details.advanceMethod || "bKash"} • Pay remaining at delivery`;
@@ -2176,7 +2234,7 @@
     // Large COD Amount on Right
     ctx.textAlign = "right";
     ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#EA580C";
+    ctx.fillStyle = "#c2410c";
     ctx.fillText(`৳${details.cod || "0"}`, width - 40, curY + 36);
     ctx.textAlign = "left";
 
@@ -2215,7 +2273,7 @@
     ctx.fillText("অর্ডারটি কনফার্ম করতে দয়া করে রিপ্লাই দিন: হ্যাঁ / কনফার্ম", bubbleX + 22, curY + 19);
 
     ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#64748b";
+    ctx.fillStyle = "#475569";
     ctx.fillText("DEEN Commerce  •  100% Authentic Products  •  deencommerce.com", bubbleX + 22, curY + 34);
 
     return canvas;
@@ -2366,7 +2424,7 @@
               <div id="deen-order-rating-badge" style="font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 9999px; background: #e2e8f0; color: #475569; white-space: nowrap;">
                 Checking...
               </div>
-              <button type="button" id="deen-order-rating-refresh-btn" title="Refresh Courier Rating" style="background: none; border: none; cursor: pointer; font-size: 13px; color: #475569; padding: 2px 4px;">🔄</button>
+              <button type="button" id="deen-order-rating-refresh-btn" title="Refresh Courier Rating" aria-label="Refresh Courier Rating" style="background: none; border: none; cursor: pointer; font-size: 13px; color: #475569; padding: 4px 6px; min-width: 24px; min-height: 24px;">🔄</button>
             </div>
           </div>
 
@@ -2395,9 +2453,10 @@
                     ${items.map(it => {
                       const uPrice = it.unitPrice || (it.total && it.qty ? Math.round(Number(it.total) / Number(it.qty)).toString() : "");
                       const lTotal = it.total || (uPrice && it.qty ? (Number(uPrice) * Number(it.qty)).toString() : "");
+                      const skuHtml = it.sku ? `<div class="item-sku-sub" style="font-size: 11px; color: #9a3412; font-weight: 600; margin-top: 2px;">SKU: ${escapeHTML(it.sku)}</div>` : "";
                       return `
                       <tr>
-                        <td class="item-name">${escapeHTML(it.name)}</td>
+                        <td class="item-name">${escapeHTML(it.name)}${skuHtml}</td>
                         <td class="item-qty" style="text-align: center;">${it.qty || 1}</td>
                         <td class="item-unit-price" style="text-align: right; color: #475569;">${uPrice ? '৳' + escapeHTML(uPrice) : '-'}</td>
                         <td class="item-total" style="text-align: right; color: #0f172a; font-weight: 600;">${lTotal ? '৳' + escapeHTML(lTotal) : '-'}</td>
@@ -2414,10 +2473,10 @@
             </div>
           </div>
 
-          <div class="deen-modal-template-tabs">
-            <button type="button" class="deen-tab-btn deen-tab-active" data-tpl="order_details_confirm">🛍️ Details & Confirm</button>
-            <button type="button" class="deen-tab-btn" data-tpl="confirm_order">✅ Simple Confirm</button>
-            <button type="button" class="deen-tab-btn" data-tpl="high_risk_notice">⚠️ High Risk Notice</button>
+          <div class="deen-modal-template-tabs" role="tablist" aria-label="WhatsApp Message Templates">
+            <button type="button" class="deen-tab-btn deen-tab-active" role="tab" aria-selected="true" data-tpl="order_details_confirm">🛍️ Details & Confirm</button>
+            <button type="button" class="deen-tab-btn" role="tab" aria-selected="false" data-tpl="confirm_order">✅ Simple Confirm</button>
+            <button type="button" class="deen-tab-btn" role="tab" aria-selected="false" data-tpl="high_risk_notice">⚠️ High Risk Notice</button>
           </div>
 
           <div class="deen-modal-msg-section">
@@ -2442,7 +2501,7 @@
             </button>
           </div>
           <div class="deen-footer-right">
-            <button type="button" class="deen-btn-footer deen-btn-sf-cta" id="deen-footer-btn-steadfast" style="background:#0284c7; color:#ffffff; margin-right:8px; border-color:#0284c7;" title="Book order directly into Steadfast Courier network via 1-click API">
+            <button type="button" class="deen-btn-footer deen-btn-sf-cta" id="deen-footer-btn-steadfast" style="background:#0369a1; color:#ffffff; margin-right:8px; border-color:#0369a1;" title="Book order directly into Steadfast Courier network via 1-click API">
               🚀 Send with Steadfast
             </button>
             <button type="button" class="deen-btn-footer deen-btn-wa-cta" id="deen-footer-btn-send" title="Copy text and open WhatsApp chat">
@@ -2625,8 +2684,12 @@
 
       tabButtons.forEach(btn => {
         btn.addEventListener("click", () => {
-          tabButtons.forEach(b => b.classList.remove("deen-tab-active"));
+          tabButtons.forEach(b => {
+            b.classList.remove("deen-tab-active");
+            if (typeof b.setAttribute === "function") b.setAttribute("aria-selected", "false");
+          });
           btn.classList.add("deen-tab-active");
+          if (typeof btn.setAttribute === "function") btn.setAttribute("aria-selected", "true");
           const tpl = btn.dataset.tpl;
           if (sendBtn) {
             sendBtn.textContent = tpl === "high_risk_notice"
@@ -2685,8 +2748,8 @@
               setTimeout(() => {
                 if (sfBtn) {
                   sfBtn.textContent = "🚀 Send with Steadfast";
-                  sfBtn.style.background = "#0284c7";
-                  sfBtn.style.borderColor = "#0284c7";
+                  sfBtn.style.background = "#0369a1";
+                  sfBtn.style.borderColor = "#0369a1";
                 }
               }, 3000);
               showWCToast(`⚠️ Steadfast Dispatch: ${res && res.error ? res.error : "Booking failed"}`);
@@ -2769,7 +2832,7 @@
             if (rating) {
               const grade = rating.ratingGrade ? `⭐ ${rating.ratingGrade} ` : "";
               const stat = rating.totalParcels > 0 ? `${rating.deliveredCount}/${rating.totalParcels} (${rating.successRate}%)` : (rating.isNewCustomer ? "New" : "Checked");
-              const color = rating.riskLevel === "high" ? "#ef4444" : (rating.riskLevel === "medium" ? "#f59e0b" : "#10b981");
+              const color = rating.riskLevel === "high" ? "#b91c1c" : (rating.riskLevel === "medium" ? "#b45309" : "#15803d");
               infoEl.dataset.ratingHtml = `<span style="color:${color}; font-weight:700;">🛡️ ${grade}${stat}</span>`;
               infoEl.dataset.renderedHtml = "";
               renderBarStats(barEl, d);
@@ -5235,7 +5298,7 @@
       const dlBtn = pill.querySelector("#deen-wc-btn-update-download");
       if (dlBtn) {
         dlBtn.addEventListener("click", () => {
-          const downloadUrl = info.downloadUrl || "https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/archive/refs/heads/main.zip";
+          const downloadUrl = info.downloadUrl || "https://github.com/Sajid-ul-Islam/deen-delivery-parser/archive/refs/heads/main.zip";
           window.open(downloadUrl, "_blank");
         });
       }
@@ -5521,6 +5584,7 @@
       parseWooCommerceAddressBlock,
       isInvalidCustomerName,
       extractItemNameWithSize,
+      extractItemSku,
       bengaliToAsciiDigits,
       parseOrderEditPageHTML,
       fetchOrderDetailsViaEditPage,

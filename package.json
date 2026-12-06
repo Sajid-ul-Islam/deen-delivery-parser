@@ -1,5 +1,5 @@
 {
-  "name": "chrome-extension-delivery-parser",
+  "name": "deen-delivery-parser",
   "version": "1.2.1",
   "private": true,
   "description": "DEEN Delivery Parser — Chrome extension for Pathao & courier intelligence",

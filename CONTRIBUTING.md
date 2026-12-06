@@ -17,8 +17,8 @@ Welcome to the **DEEN Delivery Parser** codebase! Whether you are an autonomous 
 
 ### Step 1: Clone & Setup
 ```bash
-git clone https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser.git
-cd chrome-extension-delivery-parser
+git clone https://github.com/Sajid-ul-Islam/deen-delivery-parser.git
+cd deen-delivery-parser
 ```
 
 ### Step 2: Test Baseline

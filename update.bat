@@ -4,7 +4,7 @@ setlocal enabledelayedexpansion
 title DEEN Delivery Parser - 1-Click Extension Updater
 echo ===================================================================
 echo   DEEN Delivery Parser - 1-Click Extension Updater
-echo   Repository: Sajid-ul-Islam/chrome-extension-delivery-parser
+echo   Repository: Sajid-ul-Islam/deen-delivery-parser
 echo ===================================================================
 echo.
 
@@ -31,7 +31,7 @@ if exist ".git" (
 
 :: 2. Fallback: Download latest ZIP archive directly from GitHub
 echo [*] Downloading latest code ZIP directly from GitHub...
-set "ZIP_URL=https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/archive/refs/heads/main.zip"
+set "ZIP_URL=https://github.com/Sajid-ul-Islam/deen-delivery-parser/archive/refs/heads/main.zip"
 set "TEMP_ZIP=%TEMP%\deen_parser_update_%RANDOM%.zip"
 set "EXTRACT_DIR=%TEMP%\deen_parser_extract_%RANDOM%"
 
@@ -49,7 +49,7 @@ echo [*] Extracting update files...
 powershell -NoProfile -Command ^
     "Expand-Archive -Path '%TEMP_ZIP%' -DestinationPath '%EXTRACT_DIR%' -Force"
 
-set "SOURCE_DIR=%EXTRACT_DIR%\chrome-extension-delivery-parser-main"
+set "SOURCE_DIR=%EXTRACT_DIR%\deen-delivery-parser-main"
 if not exist "%SOURCE_DIR%" (
     echo [ERROR] Failed to extract archive structure.
     goto :error
@@ -89,7 +89,7 @@ exit /b 0
 :error
 echo.
 echo [ERROR] Update failed. You can download the latest ZIP manually from:
-echo https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser
+echo https://github.com/Sajid-ul-Islam/deen-delivery-parser
 echo.
 pause
 exit /b 1

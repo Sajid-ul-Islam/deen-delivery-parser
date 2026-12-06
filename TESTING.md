@@ -10,7 +10,7 @@
 
 ## 1. Testing Philosophy & Invariant Standards
 
-Automated testing in the **DEEN Delivery Parser** codebase enforces the **11 Non-Negotiable Invariants** outlined in [`AGENTS.md`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/AGENTS.md):
+Automated testing in the **DEEN Delivery Parser** codebase enforces the **11 Non-Negotiable Invariants** outlined in [`AGENTS.md`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/AGENTS.md):
 1. **Preserve All Module Exports (Invariant 1)**: Core scripts (`woocommerce.js`, `phone-check.js`, `background.js`, `parser.js`) must always export designated functions for direct Node.js testing.
 2. **Debounced Observers (Invariant 2)**: MutationObservers are verified for minimum 200ms debounce.
 3. **Financial Invariants (Invariant 7)**: Strict verification of ৳50 inside Dhaka, ৳90 outside Dhaka, False-Dhaka correction, and ৳2,500 Free Shipping threshold.
@@ -155,6 +155,6 @@ The following real orders from DEEN Commerce are codified as immutable unit test
 When adding features or refactoring:
 1. Always create a new test file named `test_<feature_name>.js`.
 2. Ensure the test file exits with code `0` on success and code `1` on assertion failure.
-3. Add the test file to `suites` array in [`run_all_suites.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/run_all_suites.js).
+3. Add the test file to `suites` array in [`run_all_suites.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/run_all_suites.js).
 4. Run `node run_all_suites.js` to ensure 100% pass across all 16+ suites.
 5. **Never break Invariant 1**: Always preserve existing `module.exports` definitions.

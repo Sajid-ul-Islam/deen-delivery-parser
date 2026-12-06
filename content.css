@@ -100,9 +100,14 @@
 .deen-close-btn {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #cbd5e1;
   cursor: pointer;
   font-size: 18px;
+  min-width: 24px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 4px 6px;
   border-radius: 6px;
   transition: all 0.15s ease;
@@ -295,9 +300,10 @@
 
 .deen-chip-btn {
   background: rgba(2, 132, 199, 0.25);
-  color: #93c5fd;
+  color: #bae6fd;
   border: 1px solid rgba(56, 189, 248, 0.4);
   border-radius: 6px;
+  min-height: 24px;
   padding: 4px 10px;
   font-size: 11px;
   font-weight: 700;
@@ -315,9 +321,14 @@
 .deen-pill-close {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #cbd5e1;
   font-size: 18px;
   cursor: pointer;
+  min-width: 24px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0 6px;
   line-height: 1;
   transition: color 0.15s ease;
@@ -418,8 +429,10 @@
 
 .deen-batch-btn.deen-btn-close {
   background: transparent;
-  color: #94a3b8;
+  color: #cbd5e1;
   font-size: 20px;
+  min-width: 28px;
+  min-height: 28px;
   padding: 2px 8px;
   line-height: 1;
 }
@@ -705,6 +718,7 @@ dialog.deen-ndr-modal-backdrop::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
   padding: 3px 9px;
   border-radius: 6px;
   font-size: 11px;
@@ -741,4 +755,34 @@ dialog.deen-ndr-modal-backdrop::backdrop {
   font-size: 11px;
   font-weight: 600;
   color: #047857;
+}
+
+/* ==========================================================================
+   WCAG 2.2 Focus Indicators & Reduced Motion Support
+   ========================================================================== */
+#deen-floating-widget button:focus-visible,
+.deen-address-helper-pill button:focus-visible,
+.deen-batch-banner button:focus-visible,
+.deen-ndr-modal-dialog button:focus-visible,
+.deen-ndr-row-badge:focus-visible {
+  outline: 2px solid #38bdf8 !important;
+  outline-offset: 2px !important;
+}
+
+.deen-merchant-name-helper button:focus-visible,
+.deen-merchant-name-helper input:focus-visible {
+  outline: 2px solid #0369a1 !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #deen-floating-widget *,
+  .deen-address-helper-pill,
+  .deen-batch-banner,
+  .deen-ndr-modal-backdrop,
+  .deen-ndr-badge-pulse {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

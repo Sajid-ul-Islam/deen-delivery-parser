@@ -1,6 +1,6 @@
 # 🚀 DEEN Delivery Parser — Comprehensive Technical Audit & System Inspection Report
 
-**Target Extension Path:** `c:\Users\hp\Documents\chrome-extension-delivery-parser`  
+**Target Extension Path:** `c:\Users\hp\Documents\deen-delivery-parser`  
 **Manifest Version:** Google Chrome Extension Manifest V3 (MV3)  
 **Primary Target Platforms:**
 1. **Pathao Merchant Portal**: `https://merchant.pathao.com/courier/orders/list`

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <div class="app-container">
     <!-- GitHub Update Notification Banner (Preserved for test_scalability_enterprise.js) -->
     <div id="github-update-banner" class="github-update-banner hidden">
@@ -84,6 +85,8 @@
       <button id="nav-btn-paste" class="nav-tab hidden" role="tab" aria-selected="false" aria-controls="tab-paste" data-tab="tab-paste" style="display:none;" tabindex="-1"></button>
     </nav>
 
+    <!-- Main Content Landmarks -->
+    <main id="main-content" tabindex="-1">
     <!-- ====================================================================
          Tab 1: Deliveries (Extractor, Paste & Export Table)
          ==================================================================== -->
@@ -116,6 +119,7 @@
         <div class="paste-area-wrapper">
           <textarea
             id="raw-text-input"
+            aria-label="Courier text or unstructured delivery notes"
             placeholder="Paste copied courier text blocks or unstructured delivery notes here..."
             rows="3"
           ></textarea>
@@ -178,6 +182,7 @@
             type="text"
             id="search-input"
             class="search-box"
+            aria-label="Search consignment, order, customer, phone, or store"
             placeholder="🔍 Search consignment, order, customer, phone, store..."
           />
           <div class="export-buttons">
@@ -210,7 +215,7 @@
             <button type="button" class="btn-chip" data-col="Delivery Status" title="Copy all Delivery statuses">🚚 Status</button>
             <button type="button" class="btn-chip" data-col="Charge" title="Copy all Delivery charges">💳 Charge</button>
             <div class="col-copy-select-wrapper">
-              <select id="select-copy-column" class="select-chip" title="Copy any other column">
+              <select id="select-copy-column" class="select-chip" aria-label="Copy additional column to clipboard" title="Copy any other column">
                 <option value="">More columns...</option>
                 <option value="Type">Type (Parcel/Express)</option>
                 <option value="Status Updated On">Status Updated On</option>
@@ -227,18 +232,18 @@
           <table id="records-table">
             <thead>
               <tr>
-                <th class="copyable-th" data-col="Consignment ID" title="Click to copy all Consignment IDs">Consignment <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Type" title="Click to copy all Types">Type <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Order ID" title="Click to copy all Order IDs">Order ID <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Store" title="Click to copy all Stores">Store <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Recipient Name" title="Click to copy all Customers">Customer <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Phone" title="Click to copy all Phone numbers">Phone <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Address" title="Click to copy all Addresses">Address <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Delivery Status" title="Click to copy all Statuses">Status <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="COD Amount" title="Click to copy all COD Amounts">COD (৳) <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Charge" title="Click to copy all Charges">Charge (৳) <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Discount" title="Click to copy all Discounts">Discount (৳) <span class="copy-icon">📋</span></th>
-                <th class="copyable-th" data-col="Payment Status" title="Click to copy all Payment statuses">Payment <span class="copy-icon">📋</span></th>
+                <th class="copyable-th" data-col="Consignment ID" tabindex="0" role="button" aria-label="Copy all Consignment IDs" title="Click to copy all Consignment IDs">Consignment <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Type" tabindex="0" role="button" aria-label="Copy all Types" title="Click to copy all Types">Type <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Order ID" tabindex="0" role="button" aria-label="Copy all Order IDs" title="Click to copy all Order IDs">Order ID <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Store" tabindex="0" role="button" aria-label="Copy all Stores" title="Click to copy all Stores">Store <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Recipient Name" tabindex="0" role="button" aria-label="Copy all Customers" title="Click to copy all Customers">Customer <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Phone" tabindex="0" role="button" aria-label="Copy all Phone numbers" title="Click to copy all Phone numbers">Phone <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Address" tabindex="0" role="button" aria-label="Copy all Addresses" title="Click to copy all Addresses">Address <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Delivery Status" tabindex="0" role="button" aria-label="Copy all Statuses" title="Click to copy all Statuses">Status <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="COD Amount" tabindex="0" role="button" aria-label="Copy all COD Amounts" title="Click to copy all COD Amounts">COD (৳) <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Charge" tabindex="0" role="button" aria-label="Copy all Charges" title="Click to copy all Charges">Charge (৳) <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Discount" tabindex="0" role="button" aria-label="Copy all Discounts" title="Click to copy all Discounts">Discount (৳) <span class="copy-icon" aria-hidden="true">📋</span></th>
+                <th class="copyable-th" data-col="Payment Status" tabindex="0" role="button" aria-label="Copy all Payment statuses" title="Click to copy all Payment statuses">Payment <span class="copy-icon" aria-hidden="true">📋</span></th>
               </tr>
             </thead>
             <tbody id="table-body">
@@ -294,8 +299,8 @@
 
           <div class="quick-check-input-row">
             <div class="quick-input-wrapper">
-              <span class="quick-input-icon">📱</span>
-              <input type="tel" id="input-quick-phone" placeholder="Enter BD Phone (e.g. 01712345678 or +88017...)" autocomplete="off" />
+              <span class="quick-input-icon" aria-hidden="true">📱</span>
+              <input type="tel" id="input-quick-phone" aria-label="Customer Bangladesh phone number" placeholder="Enter BD Phone (e.g. 01712345678 or +88017...)" autocomplete="off" />
             </div>
             <button id="btn-quick-check" class="btn-primary btn-quick-check-btn">
               <span>⚡ Check Rating</span>
@@ -431,8 +436,8 @@
           <div id="wp-mode-session-panel" class="wp-mode-panel active" role="tabpanel" aria-labelledby="wp-tab-btn-session">
             <div class="wp-site-row">
               <div class="wp-input-wrapper">
-                <span class="wp-input-icon">🔗</span>
-                <input type="url" id="wp-site-url" value="https://deencommerce.com" placeholder="https://deencommerce.com" autocomplete="off" />
+                <span class="wp-input-icon" aria-hidden="true">🔗</span>
+                <input type="url" id="wp-site-url" aria-label="WordPress store admin URL" value="https://deencommerce.com" placeholder="https://deencommerce.com" autocomplete="off" />
               </div>
               <button id="btn-detect-active-wp" class="btn-secondary btn-wp-detect" title="Use active tab URL">
                 <span>🎯 Current Tab</span>
@@ -475,9 +480,9 @@
 
         <!-- Advanced Manual API Keys & .env Toggle -->
         <div class="manual-cred-toggle-bar">
-          <button id="btn-toggle-manual-cred" class="btn-toggle-manual" type="button">
+          <button id="btn-toggle-manual-cred" class="btn-toggle-manual" type="button" aria-expanded="false" aria-controls="manual-cred-container">
             <span>⚙️ Advanced: Manual API Keys &amp; .env Override</span>
-            <span id="manual-toggle-arrow" class="toggle-arrow">▾</span>
+            <span id="manual-toggle-arrow" class="toggle-arrow" aria-hidden="true">▾</span>
           </button>
         </div>
 
@@ -541,22 +546,22 @@
 
           <div class="qr-form-grid qr-grid-2col">
             <div class="qr-field">
-              <label class="qr-label">Store Name</label>
+              <label for="qr-store-name" class="qr-label">Store Name</label>
               <input type="text" id="qr-store-name" placeholder="DEEN Commerce" class="qr-input" />
             </div>
             <div class="qr-field">
-              <label class="qr-label">Inside Dhaka Delivery Fee (৳)</label>
+              <label for="qr-inside-fee" class="qr-label">Inside Dhaka Delivery Fee (৳)</label>
               <input type="number" id="qr-inside-fee" placeholder="50" value="50" class="qr-input" />
             </div>
           </div>
 
           <div class="qr-form-grid qr-grid-split">
             <div class="qr-field">
-              <label class="qr-label">bKash Number</label>
+              <label for="qr-bkash-number" class="qr-label">bKash Number</label>
               <input type="tel" id="qr-bkash-number" placeholder="01XXXXXXXXX" class="qr-input qr-mono" />
             </div>
             <div class="qr-field">
-              <label class="qr-label">bKash Type</label>
+              <label for="qr-bkash-type" class="qr-label">bKash Type</label>
               <select id="qr-bkash-type" class="qr-select">
                 <option value="Personal">Personal (Send Money)</option>
                 <option value="Merchant">Merchant (Payment)</option>
@@ -566,11 +571,11 @@
 
           <div class="qr-form-grid qr-grid-split">
             <div class="qr-field">
-              <label class="qr-label">Nagad Number (Optional)</label>
+              <label for="qr-nagad-number" class="qr-label">Nagad Number (Optional)</label>
               <input type="tel" id="qr-nagad-number" placeholder="01XXXXXXXXX" class="qr-input qr-mono" />
             </div>
             <div class="qr-field">
-              <label class="qr-label">Nagad Type</label>
+              <label for="qr-nagad-type" class="qr-label">Nagad Type</label>
               <select id="qr-nagad-type" class="qr-select">
                 <option value="Personal">Personal</option>
                 <option value="Merchant">Merchant</option>
@@ -580,11 +585,11 @@
 
           <div class="qr-form-grid qr-grid-2col">
             <div class="qr-field">
-              <label class="qr-label">Outside Dhaka Delivery Fee (৳)</label>
+              <label for="qr-outside-fee" class="qr-label">Outside Dhaka Delivery Fee (৳)</label>
               <input type="number" id="qr-outside-fee" placeholder="90" value="90" class="qr-input" />
             </div>
             <div class="qr-field">
-              <label class="qr-label">Free Shipping Subtotal Threshold (৳)</label>
+              <label for="qr-free-threshold" class="qr-label">Free Shipping Subtotal Threshold (৳)</label>
               <input type="number" id="qr-free-threshold" placeholder="2500" value="2500" class="qr-input" title="Orders with product subtotal equal to or above this amount receive free shipping" />
             </div>
           </div>
@@ -604,7 +609,7 @@
                 <span class="wa-status">● Live Preview</span>
               </div>
             </div>
-            <select id="qr-preview-template-select" class="qr-template-select">
+            <select id="qr-preview-template-select" class="qr-template-select" aria-label="WhatsApp quick reply template">
               <option value="advance_fee_out">Advance Fee (Outside Dhaka - ৳90)</option>
               <option value="advance_fee_in">Advance Fee (Inside Dhaka - ৳50)</option>
               <option value="confirm_order">Order Confirmation</option>
@@ -614,7 +619,7 @@
           </div>
           <div class="wa-chat-canvas">
             <div class="wa-speech-bubble">
-              <textarea id="qr-preview-textarea" rows="5" readonly class="wa-bubble-textarea"></textarea>
+              <textarea id="qr-preview-textarea" rows="5" readonly class="wa-bubble-textarea" aria-label="Live WhatsApp message preview"></textarea>
               <div class="wa-bubble-meta">
                 <span class="wa-time">Just now</span>
                 <span class="wa-ticks">✓✓</span>
@@ -645,7 +650,7 @@
         <!-- Tool Selector & Inspector Card -->
         <div class="webmcp-card">
           <div class="webmcp-card-header">
-            <label class="webmcp-label">Select WebMCP Tool</label>
+            <label for="webmcp-tool-select" class="webmcp-label">Select WebMCP Tool</label>
             <span id="webmcp-tool-count" class="webmcp-count-badge">11 Tools</span>
           </div>
           <select id="webmcp-tool-select" class="webmcp-select">
@@ -693,7 +698,7 @@
         <!-- TinyFish Cloud Web Agent Runner (SSE Live Stream + BYOK) -->
         <div class="webmcp-card tinyfish-card">
           <div class="webmcp-card-header">
-            <label class="webmcp-label">🐟 TinyFish Cloud Web Agent (SSE)</label>
+            <span class="webmcp-label">🐟 TinyFish Cloud Web Agent (SSE)</span>
             <span id="tinyfish-key-status" class="webmcp-count-badge">Not Configured</span>
           </div>
 
@@ -757,6 +762,7 @@
         </div>
       </div>
     </div>
+    </main>
 
     <!-- Toast Notification (Preserved) -->
     <div id="popup-toast" class="popup-toast hidden" role="status" aria-live="polite"></div>

@@ -3437,6 +3437,104 @@ function extractItemNameWithSize(nameEl, context) {
 }
 
 /**
+ * Extract Product SKU from a string, item object metadata, or WooCommerce DOM node.
+ * Returns normalized SKU string or "" if none is present.
+ */
+function extractItemSku(source, context) {
+  const cleanSkuCandidate = (val) => {
+    if (!val && val !== 0) return "";
+    let s = cleanHtmlEntities(String(val)).replace(/^SKU\s*[:ঃ#-]?\s*/i, "").trim();
+    if (!s || /^(?:n\/?a|none|null|undefined|-|—)$/i.test(s)) return "";
+    return s;
+  };
+
+  if (context && typeof context === "object") {
+    const direct = cleanSkuCandidate(context.sku || context.product_sku || context.item_sku);
+    if (direct) return direct;
+    const metas = context.meta_data || context.item_meta || context.meta;
+    if (Array.isArray(metas)) {
+      for (const m of metas) {
+        const k = String(m.key || m.label || "").replace(/^_?/, "").replace(/:$/, "").trim();
+        if (/^sku$/i.test(k)) {
+          const val = cleanSkuCandidate(m.value || m.display_value);
+          if (val) return val;
+        }
+      }
+    }
+  }
+
+  if (source && typeof source === "object" && typeof source.sku === "string") {
+    const direct = cleanSkuCandidate(source.sku);
+    if (direct) return direct;
+  }
+
+  const checkTextForSku = (txt) => {
+    if (!txt || typeof txt !== "string") return "";
+    const cleaned = cleanHtmlEntities(txt);
+    const m = cleaned.match(/\b(?:Product\s*)?SKU\s*[:ঃ#-]\s*([A-Za-z0-9._\/-]+)/i);
+    if (m && m[1]) return cleanSkuCandidate(m[1]);
+    return "";
+  };
+
+  if (typeof source === "string") {
+    return checkTextForSku(source);
+  }
+
+  const domTargets = [context, source].filter(n => n && typeof n.querySelector === "function");
+  for (const node of domTargets) {
+    if (typeof node.getAttribute === "function") {
+      const attrSku = cleanSkuCandidate(node.getAttribute("data-sku") || node.getAttribute("data-product-sku"));
+      if (attrSku) return attrSku;
+    }
+    const skuEl = node.querySelector(".wc-order-item-sku, .product-sku, [data-sku]");
+    if (skuEl) {
+      const attrSku = typeof skuEl.getAttribute === "function" ? cleanSkuCandidate(skuEl.getAttribute("data-sku")) : "";
+      if (attrSku) return attrSku;
+      const txtSku = cleanSkuCandidate(skuEl.textContent || skuEl.innerText || "");
+      if (txtSku) return txtSku;
+    }
+    if (typeof node.querySelectorAll === "function") {
+      const metas = node.querySelectorAll(".wc-order-item-meta li, .item-meta li");
+      for (const li of metas) {
+        const lblEl = li.querySelector ? li.querySelector(".wc-item-meta-label, strong") : null;
+        const lbl = lblEl ? (lblEl.textContent || lblEl.innerText || "").replace(/:$/, "").trim() : "";
+        let val = (li.textContent || li.innerText || "").trim();
+        if (/^_?sku$/i.test(lbl)) {
+          if (lbl && val.includes(lbl)) val = val.replace(lbl, "").replace(/^[:\s-]+/, "").trim();
+          const c = cleanSkuCandidate(val);
+          if (c) return c;
+        }
+      }
+      const dls = node.querySelectorAll("dl.variation");
+      for (const dl of dls) {
+        const dts = dl.querySelectorAll ? dl.querySelectorAll("dt") : [];
+        const dds = dl.querySelectorAll ? dl.querySelectorAll("dd") : [];
+        for (let i = 0; i < Math.min(dts.length, dds.length); i++) {
+          const dt = (dts[i].textContent || "").replace(/:$/, "").trim();
+          if (/^_?sku$/i.test(dt)) {
+            const c = cleanSkuCandidate(dds[i].textContent || "");
+            if (c) return c;
+          }
+        }
+      }
+      const metaRows = node.querySelectorAll("table.wc-order-item-meta tr, table.display_meta tr");
+      for (const tr of metaRows) {
+        const th = tr.querySelector("th");
+        const td = tr.querySelector("td");
+        if (th && td && /^_?sku$/i.test((th.textContent || "").replace(/:$/, "").trim())) {
+          const c = cleanSkuCandidate(td.textContent || "");
+          if (c) return c;
+        }
+      }
+    }
+    const textMatch = checkTextForSku(node.innerText || node.textContent || "");
+    if (textMatch) return textMatch;
+  }
+
+  return "";
+}
+
+/**
  * Universal Advance Delivery Payment & Transaction Extractor
  * Detects advance delivery charge payments (৳50, ৳90, ৳100, ৳150, ৳180, etc.),
  * payment channels (bKash, Nagad, Rocket, Upay), and TrxID from order notes, comments, or customer messages.
@@ -3634,9 +3732,11 @@ function normalizeCustomerAndOrderData(rawDetails) {
       }
 
       itemsSum += totalNum;
+      const itemSku = extractItemSku(it.name || it.title || "", it);
 
       items.push({
         name: rawName,
+        sku: itemSku || "",
         qty: qtyVal,
         unitPrice: unitPrice > 0 ? unitPrice.toString() : "",
         total: totalNum > 0 ? totalNum.toString() : ""
@@ -4148,6 +4248,7 @@ const PARSER_EXPORTS = {
   isInvalidCustomerName,
   normalizeCustomerName,
   extractItemNameWithSize,
+  extractItemSku,
   cleanHtmlEntities,
   isExcludedMetaOrButtonRow,
   BD_DIVISIONS,

@@ -3,7 +3,7 @@
 ## DEEN Delivery Parser — Autonomous Courier Logistics & Dispatch Engine
 
 **Document Version:** 1.2.1  
-**GitHub Repository:** [https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser)  
+**GitHub Repository:** [https://github.com/Sajid-ul-Islam/deen-delivery-parser](https://github.com/Sajid-ul-Islam/deen-delivery-parser)  
 **Target Environment:** AI Agents (Antigravity, Gemini, Claude, Cursor), Forward Deployed Engineers (FDEs)  
 **Standard:** Agentic Skill Specification & W3C WebMCP Protocol
 
@@ -45,7 +45,7 @@ flowchart TD
 ## 2. Agent Skill Registry
 
 ### Skill 1: `bd-logistics-address-parsing`
-* **Module Reference:** [`parser.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/parser.js)
+* **Module Reference:** [`parser.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/parser.js)
 * **Description:** Parses, cleans, and normalizes messy Bangladeshi e-commerce delivery addresses without corrupting Bengali town names.
 * **Capabilities:**
   - 100% coverage of all 64 Bangladesh districts (`BD_ISO_DISTRICTS`) and ~495 upazilas/thana zones (`OTHER_CITY_ZONES`).
@@ -56,7 +56,7 @@ flowchart TD
 ---
 
 ### Skill 2: `courier-fraud-intelligence`
-* **Module Reference:** [`background.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/background.js), [`phone-check.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/phone-check.js)
+* **Module Reference:** [`background.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/background.js), [`phone-check.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/phone-check.js)
 * **Description:** Headlessly queries Pathao Hermes API and Steadfast Courier fraud databases to assess customer return risks before dispatch.
 * **Capabilities:**
   - Computes composite metrics: Delivery Success Rate (%), Completed Deliveries, Return Count, and Risk Grade (`Top Merchant` / `Good` / `Fair` / `Risky`).
@@ -69,7 +69,7 @@ flowchart TD
 ---
 
 ### Skill 3: `financial-invariant-enforcement`
-* **Module Reference:** [`parser.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/parser.js), [`woocommerce.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/woocommerce.js)
+* **Module Reference:** [`parser.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/parser.js), [`woocommerce.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/woocommerce.js)
 * **Description:** Enforces strict unit economics, courier delivery fee rules, and Free Shipping thresholds for DEEN Commerce.
 * **Capabilities:**
   - Inside Dhaka standard delivery: **৳50**.
@@ -83,7 +83,7 @@ flowchart TD
 ---
 
 ### Skill 4: `whatsapp-web-automation`
-* **Module Reference:** [`phone-check.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/phone-check.js)
+* **Module Reference:** [`phone-check.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/phone-check.js)
 * **Description:** Injects real-time courier ratings and 1-click message drafting directly inside WhatsApp Web (`web.whatsapp.com`).
 * **Capabilities:**
   - **Active Chat Header Phone Detection**: Debounced `MutationObserver` (250ms) extracts phone numbers from unsaved titles or custom statuses.
@@ -94,7 +94,7 @@ flowchart TD
 ---
 
 ### Skill 5: `woocommerce-hpos-extraction`
-* **Module Reference:** [`woocommerce.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/woocommerce.js)
+* **Module Reference:** [`woocommerce.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/woocommerce.js)
 * **Description:** Extracts orders, variations, unit prices, and billing details from WooCommerce HPOS and legacy tables.
 * **Capabilities:**
   - Debounced extraction across table rows, preview modals, and AJAX edit endpoints.
@@ -104,7 +104,7 @@ flowchart TD
 ---
 
 ### Skill 6: `pathao-merchant-portal-autofill`
-* **Module Reference:** [`content.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/content.js)
+* **Module Reference:** [`content.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/content.js)
 * **Description:** Scans parcel tables and automates consignment booking forms on `merchant.pathao.com`.
 * **Capabilities:**
   - In-page floating KPI toolbar: Live calculations for Total Parcels, Paid/Unpaid ratio, Total COD (৳), and Net Revenue (৳).
@@ -115,7 +115,7 @@ flowchart TD
 ---
 
 ### Skill 7: `wordpress-sso-b2b-login`
-* **Module Reference:** [`background.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/background.js), [`popup.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/popup.js)
+* **Module Reference:** [`background.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/background.js), [`popup.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/popup.js)
 * **Description:** Manages zero-manual configuration WordPress SSO and courier API key synchronization.
 * **Capabilities:**
   - 1-Click active session probe from `deencommerce.com/wp-admin` cookies.
@@ -126,7 +126,7 @@ flowchart TD
 ---
 
 ### Skill 8: `webmcp-tool-orchestration`
-* **Module Reference:** [`webmcp-provider.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/webmcp-provider.js)
+* **Module Reference:** [`webmcp-provider.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/webmcp-provider.js)
 * **Description:** Exposes and executes the 12 W3C WebMCP structured tools for autonomous browser agents.
 * **Capabilities:**
   - Registers tools on `navigator.modelContext` / `window.modelContext`.
@@ -136,7 +136,7 @@ flowchart TD
 ---
 
 ### Skill 9: `banglish-nlp-interpreter`
-* **Module Reference:** [`deen-assistant.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/deen-assistant.js)
+* **Module Reference:** [`deen-assistant.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/deen-assistant.js)
 * **Description:** Client-side zero-latency deterministic parser for Banglish and Bengali customer checkout notes.
 * **Capabilities:**
   - Analyzes notes for delivery constraints: *"shukrobar pathaben"* (Friday delivery), *"office time e diben"* (business hours), *"phone diye ashben"* (call before delivery).
@@ -146,7 +146,7 @@ flowchart TD
 ---
 
 ### Skill 10: `ndr-parcel-rescue`
-* **Module Reference:** [`courier-adapters.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/courier-adapters.js)
+* **Module Reference:** [`courier-adapters.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/courier-adapters.js)
 * **Description:** Real-time Non-Delivery Report (NDR) tracking event listener and automated customer rescue engine.
 * **Capabilities:**
   - Detects failed delivery attempt keywords (*"Customer Unreachable"*, *"Rider Could Not Contact"*, *"Address Incomplete"*).
@@ -156,7 +156,7 @@ flowchart TD
 ---
 
 ### Skill 11: `test-harness-verification`
-* **Module Reference:** [`run_all_suites.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/run_all_suites.js)
+* **Module Reference:** [`run_all_suites.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/run_all_suites.js)
 * **Description:** Runs and maintains the master 16-suite automated test harness.
 * **Capabilities:**
   - Executes all 16 test suites via `node run_all_suites.js` ensuring 100% pass rate.
@@ -170,6 +170,6 @@ flowchart TD
 
 When performing development or maintenance tasks on any machine:
 1. **Identify Relevant Skill**: Match your task to one of the 11 specialized skills above.
-2. **Review Invariant Rules**: Check [`AGENTS.md`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/AGENTS.md) for related non-negotiable rules.
+2. **Review Invariant Rules**: Check [`AGENTS.md`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/AGENTS.md) for related non-negotiable rules.
 3. **Inspect Implementation Module**: Navigate directly to the module listed under *Module Reference* on GitHub.
 4. **Execute Verification Suite**: Run the corresponding unit test or `node run_all_suites.js` to ensure zero regressions.

@@ -21,7 +21,7 @@ WebMCP allows web applications and Chrome extensions to **directly register stru
 
 ## 2. Architecture in DEEN Delivery Parser
 
-In this extension, [`webmcp-provider.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/webmcp-provider.js) serves as a **WebMCP Bridge & Adapter** across:
+In this extension, [`webmcp-provider.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/webmcp-provider.js) serves as a **WebMCP Bridge & Adapter** across:
 1. **WooCommerce Store Admin** (`deencommerce.com/wp-admin`)
 2. **Pathao Merchant Portal** (`merchant.pathao.com`)
 3. **Universal Web Pages** (WhatsApp Web, Facebook, CRMs, etc.)

@@ -92,6 +92,26 @@ function initTabs() {
       });
     });
   }
+
+  // WAI-ARIA Tablist keyboard navigation (ArrowLeft / ArrowRight / Home / End)
+  document.querySelectorAll('[role="tablist"]').forEach(tablist => {
+    tablist.addEventListener("keydown", (e) => {
+      const visibleTabs = Array.from(tablist.querySelectorAll('[role="tab"]'))
+        .filter(t => !t.classList.contains("hidden") && t.style.display !== "none");
+      if (visibleTabs.length === 0) return;
+      const idx = visibleTabs.indexOf(document.activeElement);
+      if (idx === -1) return;
+      let nextIdx = idx;
+      if (e.key === "ArrowRight") nextIdx = (idx + 1) % visibleTabs.length;
+      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + visibleTabs.length) % visibleTabs.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = visibleTabs.length - 1;
+      else return;
+      e.preventDefault();
+      visibleTabs[nextIdx].focus();
+      visibleTabs[nextIdx].click();
+    });
+  });
 }
 
 /**
@@ -230,11 +250,18 @@ function initActionHandlers() {
     });
   }
 
-  // Clickable table headers for instant column copy
+  // Clickable & keyboard-accessible table headers for instant column copy
   document.querySelectorAll("th.copyable-th").forEach(th => {
-    th.addEventListener("click", () => {
+    const triggerCopy = () => {
       const col = th.getAttribute("data-col");
       if (col) copyColumn(col, th);
+    };
+    th.addEventListener("click", triggerCopy);
+    th.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerCopy();
+      }
     });
   });
 }
@@ -2027,6 +2054,7 @@ function initWordPressConnectManager() {
   if (btnToggleManual && manualContainer) {
     btnToggleManual.addEventListener("click", () => {
       const isCollapsed = manualContainer.classList.toggle("collapsed");
+      btnToggleManual.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
       if (manualArrow) {
         manualArrow.textContent = isCollapsed ? "▾" : "▴";
       }
@@ -2044,7 +2072,7 @@ function initUpdateChecker() {
   const btnDismiss = document.getElementById("btn-dismiss-update");
   const btnHeaderCheck = document.getElementById("btn-check-updates-header");
 
-  let latestDownloadUrl = "https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/archive/refs/heads/main.zip";
+  let latestDownloadUrl = "https://github.com/Sajid-ul-Islam/deen-delivery-parser/archive/refs/heads/main.zip";
   let latestCommitSha = "";
 
   function renderUpdate(info) {

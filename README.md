@@ -96,7 +96,7 @@ An enterprise Chrome Extension (Manifest V3) purpose-built for **DEEN Commerce**
 ## 📂 Project Structure
 
 ```text
-chrome-extension-delivery-parser/
+deen-delivery-parser/
 ├── manifest.json                 # Chrome Manifest V3 configuration
 ├── parser.js                     # Unified parsing engine, address normalizer & generators
 ├── webmcp-provider.js            # W3C WebMCP tool registry & browser agent interface (12 tools)
@@ -167,7 +167,7 @@ chrome-extension-delivery-parser/
 ### Quick Installation:
 1. **Clone or Download ZIP**:
    ```bash
-   git clone https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser.git
+   git clone https://github.com/Sajid-ul-Islam/deen-delivery-parser.git
    ```
 2. **Configure Credentials (Zero Node.js required!)**:
    - Simply connect via **🌐 Store Connect** tab in the extension popup using your `deencommerce.com` admin session or login credentials — the extension will auto-sync all Pathao and Steadfast credentials automatically!

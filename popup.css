@@ -106,9 +106,33 @@ body {
   background: rgba(255, 255, 255, 0.3);
 }
 
-/* Focus-visible accessibility (WCAG 2.4.7) */
-:focus-visible {
-  outline: 2px solid var(--accent-cyan);
+/* Skip link (WCAG 2.4.1 Bypass Blocks) */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 12px;
+  z-index: 10000;
+  background: var(--accent-blue);
+  color: #ffffff;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 12px;
+  text-decoration: none;
+  border: 2px solid var(--accent-cyan);
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 10px;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Focus-visible accessibility (WCAG 2.4.7, 2.4.11, 2.4.13) */
+:focus-visible,
+.select-chip:focus-visible,
+th.copyable-th:focus-visible {
+  outline: 2px solid var(--accent-cyan) !important;
   outline-offset: 2px;
 }
 input::placeholder,
@@ -863,25 +887,26 @@ kbd {
 
 .qr-input:focus, .qr-select:focus {
   outline: none;
-  border-color: #25D366;
-  box-shadow: 0 0 0 3px rgba(37, 211, 102, 0.15);
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
   background: var(--bg-input-focus);
 }
 
 .qr-save-btn {
   width: 100%;
+  min-height: 36px;
   padding: 9px 14px;
   font-size: 12.5px;
   font-weight: 700;
-  background: linear-gradient(135deg, #128C7E 0%, #075E54 100%);
+  background: linear-gradient(135deg, #0f766e 0%, #075E54 100%);
   border-color: #075E54;
   box-shadow: 0 3px 10px rgba(7, 94, 84, 0.35);
   margin-top: 4px;
 }
 
 .qr-save-btn:hover {
-  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
-  border-color: #128C7E;
+  background: linear-gradient(135deg, #047857 0%, #0f766e 100%);
+  border-color: #047857;
   box-shadow: 0 5px 14px rgba(7, 94, 84, 0.5);
 }
 
@@ -1126,11 +1151,12 @@ kbd {
 
 .webmcp-exec-btn {
   width: 100%;
+  min-height: 36px;
   padding: 9px 14px;
   font-size: 12.5px;
   font-weight: 700;
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.35);
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+  box-shadow: 0 3px 10px rgba(3, 105, 161, 0.35);
 }
 
 .webmcp-output-card {
@@ -1520,6 +1546,7 @@ kbd {
   background: var(--bg-input);
   color: var(--text-secondary);
   border: 1px solid var(--border-color);
+  min-height: 24px;
   padding: 4px 9px;
   border-radius: var(--radius-sm);
   font-size: 11px;
@@ -1558,6 +1585,7 @@ kbd {
   background: var(--bg-input);
   color: var(--text-secondary);
   border: 1px solid var(--border-color);
+  min-height: 24px;
   padding: 4px 9px;
   border-radius: var(--radius-sm);
   font-size: 11px;
@@ -1967,9 +1995,11 @@ tr.row-unsent:hover {
 
 .btn-update-dismiss {
   background: transparent;
-  color: #94a3b8;
+  color: #cbd5e1;
   border: none;
   font-size: 14px;
+  min-width: 24px;
+  min-height: 24px;
   padding: 4px 6px;
   cursor: pointer;
   border-radius: 4px;
@@ -1983,9 +2013,10 @@ tr.row-unsent:hover {
 
 .btn-header-update {
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #cbd5e1;
   border-radius: 6px;
+  min-height: 24px;
   padding: 3px 8px;
   font-size: 10.5px;
   font-weight: 600;
@@ -2729,8 +2760,9 @@ tr.row-unsent:hover {
 
 .btn-subtle {
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: var(--text-secondary);
+  min-height: 24px;
   padding: 3px 8px;
   border-radius: 4px;
   font-size: 11px;
@@ -2744,9 +2776,10 @@ tr.row-unsent:hover {
 }
 
 .btn-subtle-danger {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
   color: #fca5a5;
+  min-height: 24px;
   padding: 3px 8px;
   border-radius: 4px;
   font-size: 11px;
@@ -2755,6 +2788,44 @@ tr.row-unsent:hover {
 }
 
 .btn-subtle-danger:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+}
+
+/* ==========================================================================
+   WCAG 2.2 Reflow (Side Panel) & Reduced Motion Support
+   ========================================================================== */
+@media (max-width: 640px) {
+  body {
+    width: 100%;
+    min-width: 300px;
+    max-height: none;
+  }
+  .app-container {
+    padding: 12px;
+  }
+  .app-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .qr-grid-2col,
+  .qr-grid-split,
+  .cred-inputs-grid,
+  .kpi-grid,
+  .customer-details-grid,
+  .tinyfish-config-row {
+    grid-template-columns: 1fr !important;
+  }
+  .nav-tabs {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

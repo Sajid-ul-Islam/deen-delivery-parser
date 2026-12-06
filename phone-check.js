@@ -1382,7 +1382,7 @@
             <div class="deen-sidebar-subtitle">Pathao & Courier Intelligence</div>
           </div>
         </div>
-        <button class="deen-sidebar-close-btn" id="deen-sidebar-btn-close" title="Close Sidebar">&times;</button>
+        <button type="button" class="deen-sidebar-close-btn" id="deen-sidebar-btn-close" title="Close Sidebar" aria-label="Close Sidebar">&times;</button>
       </div>
 
       <div class="deen-sidebar-body">
@@ -1392,14 +1392,14 @@
             <span>🔍 Check Recipient Number</span>
           </div>
           <div class="deen-sidebar-search-row">
-            <input type="tel" id="deen-sidebar-phone-input" class="deen-sidebar-input" placeholder="e.g. 017XXXXXXXX..." />
-            <button id="deen-sidebar-btn-search" class="deen-sidebar-btn-check">⚡ Check</button>
+            <input type="tel" id="deen-sidebar-phone-input" class="deen-sidebar-input" aria-label="Customer Bangladesh phone number" placeholder="e.g. 017XXXXXXXX..." />
+            <button type="button" id="deen-sidebar-btn-search" class="deen-sidebar-btn-check">⚡ Check</button>
           </div>
         </div>
 
         <!-- Active Customer Card Container -->
         <div id="deen-sidebar-card-container">
-          <div style="text-align: center; padding: 24px 12px; color: #94a3b8; font-size: 12.5px;">
+          <div style="text-align: center; padding: 24px 12px; color: #cbd5e1; font-size: 12.5px;">
             <span>Highlight, copy, or enter any BD phone number above to see real-time Pathao delivery score & fraud risk.</span>
           </div>
         </div>
@@ -1408,7 +1408,7 @@
         <div class="deen-sidebar-history-box" id="deen-sidebar-history-box">
           <div class="deen-sidebar-history-title">
             <span>🕒 Recent Checked Numbers</span>
-            <button id="deen-sidebar-clear-history" style="background: none; border: none; color: #94a3b8; font-size: 10px; cursor: pointer;">Clear</button>
+            <button type="button" id="deen-sidebar-clear-history" aria-label="Clear recent checked numbers" style="background: none; border: none; color: #cbd5e1; font-size: 10.5px; cursor: pointer; min-height: 24px; min-width: 24px; padding: 2px 6px;">Clear</button>
           </div>
           <div class="deen-sidebar-history-list" id="deen-sidebar-history-list">
             <div style="font-size: 11px; color: #94a3b8; text-align: center; padding: 6px;">No recent checks yet</div>
@@ -1807,8 +1807,8 @@
 
     if (isFinished) {
       banner.innerHTML = `
-        <span style="color:#10b981; font-weight:700;">🎉 All ${total} Orders Confirmed!</span>
-        <button type="button" id="deen-wa-queue-done-btn" style="background:#1e293b; color:#cbd5e1; border:none; padding:4px 10px; border-radius:12px; cursor:pointer; font-size:11px;">Clear Queue</button>
+        <span style="color:#34d399; font-weight:700;">🎉 All ${total} Orders Confirmed!</span>
+        <button type="button" id="deen-wa-queue-done-btn" style="background:#1e293b; color:#e2e8f0; border:1px solid #475569; min-height:24px; padding:4px 10px; border-radius:12px; cursor:pointer; font-size:11px;">Clear Queue</button>
       `;
       const doneBtn = banner.querySelector("#deen-wa-queue-done-btn");
       if (doneBtn) {
@@ -1829,11 +1829,11 @@
     const codStr = curr.cod ? ` [৳${curr.cod}]` : "";
 
     banner.innerHTML = `
-      <span style="background:#ea580c; color:#fff; font-weight:700; padding:2px 8px; border-radius:10px; font-size:11px;">📦 Queue ${orderNum}/${total}</span>
+      <span style="background:#c2410c; color:#ffffff; font-weight:700; padding:2px 8px; border-radius:10px; font-size:11px;">📦 Queue ${orderNum}/${total}</span>
       <span style="font-weight:600; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${orderTitle}${nameStr}${phoneStr}${codStr}</span>
-      <button type="button" id="deen-wa-queue-open-btn" style="background:#25d366; color:#ffffff; border:none; padding:4px 12px; border-radius:14px; font-weight:700; cursor:pointer; font-size:11px;" title="Open customer WhatsApp chat and prepare confirmation">💬 Open Chat</button>
-      <button type="button" id="deen-wa-queue-skip-btn" style="background:#334155; color:#cbd5e1; border:none; padding:4px 8px; border-radius:14px; cursor:pointer; font-size:11px;" title="Skip to next order in queue">⏭️ Skip</button>
-      <button type="button" id="deen-wa-queue-close-btn" style="background:transparent; color:#94a3b8; border:none; font-size:16px; cursor:pointer; padding:0 4px;" title="Dismiss Queue">&times;</button>
+      <button type="button" id="deen-wa-queue-open-btn" style="background:#047857; color:#ffffff; border:none; min-height:24px; padding:4px 12px; border-radius:14px; font-weight:700; cursor:pointer; font-size:11px;" title="Open customer WhatsApp chat and prepare confirmation">💬 Open Chat</button>
+      <button type="button" id="deen-wa-queue-skip-btn" style="background:#334155; color:#f1f5f9; border:none; min-height:24px; padding:4px 8px; border-radius:14px; cursor:pointer; font-size:11px;" title="Skip to next order in queue">⏭️ Skip</button>
+      <button type="button" id="deen-wa-queue-close-btn" aria-label="Dismiss WhatsApp order queue" style="background:transparent; color:#cbd5e1; border:none; font-size:16px; cursor:pointer; min-width:24px; min-height:24px; padding:0 4px;" title="Dismiss Queue">&times;</button>
     `;
 
     const openBtn = banner.querySelector("#deen-wa-queue-open-btn");

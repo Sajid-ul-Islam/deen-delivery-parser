@@ -31,7 +31,7 @@ The **DEEN Delivery Parser** adheres strictly to the security mandates of **Goog
 * **Zero External CDN Dependencies**: Icon assets, brand logos, and stylesheets are loaded from local extension storage (`chrome-extension://<id>/...`), preventing compromise via malicious CDN updates.
 
 ### B. Principle of Least Privilege (Permission Scoping)
-Permissions declared in [`manifest.json`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/manifest.json) are scoped to the minimum required operational surface:
+Permissions declared in [`manifest.json`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/manifest.json) are scoped to the minimum required operational surface:
 
 | Permission | Justification & Security Boundaries |
 | :--- | :--- |

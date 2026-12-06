@@ -21,7 +21,7 @@ This audit evaluates the codebase integrity, security posture, Manifest V3 compl
 
 ## 2. Compliance Audit of Non-Negotiable Coding Invariants
 
-Each invariant defined in [`AGENTS.md`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/AGENTS.md) has been audited via source inspection and automated assertions:
+Each invariant defined in [`AGENTS.md`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/AGENTS.md) has been audited via source inspection and automated assertions:
 
 | Invariant | Title | Verification Target | Status | Audit Findings & Code References |
 | :--- | :--- | :--- | :--- | :--- |

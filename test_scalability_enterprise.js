@@ -328,7 +328,7 @@ console.log("\n▶ Test 9: Testing Zero-Node .env Runtime Reader, In-Popup Crede
 const bgCode = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
 assert(bgCode.includes("loadRuntimeEnv"), "background.js must implement loadRuntimeEnv for zero-node .env parsing");
 assert(bgCode.includes("checkForExtensionUpdate"), "background.js must implement checkForExtensionUpdate");
-assert(bgCode.includes("GITHUB_REPO = \"Sajid-ul-Islam/chrome-extension-delivery-parser\""), "background.js must define GITHUB_REPO");
+assert(bgCode.includes("GITHUB_REPO = \"Sajid-ul-Islam/deen-delivery-parser\""), "background.js must define GITHUB_REPO");
 assert(bgCode.includes("INSTALLED_COMMIT_SHORT"), "background.js must define INSTALLED_COMMIT_SHORT");
 assert(bgCode.includes("try { importScripts(\"env.js\"); } catch (e) {}"), "background.js must isolate importScripts(env.js) to prevent crash on fresh clones");
 

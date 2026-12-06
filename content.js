@@ -1001,7 +1001,7 @@
         <button type="button" class="deen-chip-btn" id="deen-copy-city-btn" title="Click to fill/copy City">City: ${escapeHTML(city)}</button>
         ${zone ? `<button type="button" class="deen-chip-btn" id="deen-copy-zone-btn" title="Click to fill/copy Zone">Zone: ${escapeHTML(zone)}</button>` : ''}
         <button type="button" class="deen-chip-btn" id="deen-copy-street-btn" title="Copy Street Address">Copy Street</button>
-        <button type="button" class="deen-pill-close" id="deen-pill-close-btn">&times;</button>
+        <button type="button" class="deen-pill-close" id="deen-pill-close-btn" aria-label="Close smart address helper">&times;</button>
       </div>
     `;
 

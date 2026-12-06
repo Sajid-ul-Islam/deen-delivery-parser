@@ -74,7 +74,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
        }
      };
      ```
-* **Regression Test**: Codified in [`test_whatsapp_active_chat.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_whatsapp_active_chat.js).
+* **Regression Test**: Codified in [`test_whatsapp_active_chat.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_whatsapp_active_chat.js).
 
 ---
 
@@ -94,7 +94,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
     : (envCreds ? envCreds.PATHAO_CLIENT_SECRET : '');
   ```
   Additionally implemented dynamic script text parsing fallback via `fetch(chrome.runtime.getURL("env.js"))`.
-* **Regression Test**: Codified in [`test_popup_pathao_check.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_popup_pathao_check.js).
+* **Regression Test**: Codified in [`test_popup_pathao_check.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_popup_pathao_check.js).
 
 ---
 
@@ -108,7 +108,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
   Pathao Hermes API servers (`api-hermes.pathao.com`) periodically experience latency spikes in Bangladesh, taking 4.5s to 6.2s to respond. The initial 4,000ms `AbortController` timeout aborted valid in-flight queries prematurely.
 * **Architectural Fix**:
   Extended the timeout from 4,000ms to **7,000ms** and added an automated fallback to the Steadfast Courier Fraud DB if Pathao remains unreachable.
-* **Regression Test**: Codified in [`test_popup_pathao_check.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_popup_pathao_check.js).
+* **Regression Test**: Codified in [`test_popup_pathao_check.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_popup_pathao_check.js).
 
 ---
 
@@ -128,7 +128,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
     pruneTimer.unref();
   }
   ```
-* **Regression Test**: Codified in [`test_cache_eviction.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_cache_eviction.js).
+* **Regression Test**: Codified in [`test_cache_eviction.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_cache_eviction.js).
 
 ---
 
@@ -143,7 +143,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
   `localPageRatingCache` was declared with `const` below line 244 where `module.exports = { localPageRatingCache, ... }` was executed during CommonJS `require()`.
 * **Architectural Fix**:
   Moved the cache initialization and helper methods (`getLocalCachedRating`, `setLocalCachedRating`) above the `module.exports` declaration block.
-* **Regression Test**: Codified in [`test_universal_phone_e2e.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_universal_phone_e2e.js).
+* **Regression Test**: Codified in [`test_universal_phone_e2e.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_universal_phone_e2e.js).
 
 ---
 
@@ -157,7 +157,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
   The address parser had a naive string replacement replacing `পোল` (part of Benapole / `বেনাপোল`) with `ডাকঘর` (post office) without checking for word boundaries or post office labels.
 * **Architectural Fix**:
   Enforced strict Unicode word boundary anchors (`[\s,।-]`) and ensured replacements only trigger when preceded by explicit post office identifiers (`ডাকঘর:`, `পোস্ট:`, `PO:`).
-* **Regression Test**: Codified in [`test_parser.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_parser.js) (Test 18) and [`test_whatsapp_quick_reply.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_whatsapp_quick_reply.js) (Order #19029).
+* **Regression Test**: Codified in [`test_parser.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_parser.js) (Test 18) and [`test_whatsapp_quick_reply.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_whatsapp_quick_reply.js) (Order #19029).
 
 ---
 
@@ -173,7 +173,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
     codTotal = subtotal + 90; // Automatically correct underpayment
   }
   ```
-* **Regression Test**: Codified in [`test_whatsapp_quick_reply.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_whatsapp_quick_reply.js) (Test 29, Order #18276).
+* **Regression Test**: Codified in [`test_whatsapp_quick_reply.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_whatsapp_quick_reply.js) (Test 29, Order #18276).
 
 ---
 
@@ -185,7 +185,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
   Codified the strict ৳2,500 threshold rule:
   - `subtotal >= 2500`: Legitimate Free Shipping (`COD = Subtotal`, Delivery fee = ৳0).
   - `subtotal < 2500`: Disqualified from Free Shipping. Delivery fee (+৳50 inside / +৳90 outside) is automatically added to COD total.
-* **Regression Test**: Codified in [`test_whatsapp_quick_reply.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_whatsapp_quick_reply.js) (Orders #17819, #18264).
+* **Regression Test**: Codified in [`test_whatsapp_quick_reply.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_whatsapp_quick_reply.js) (Orders #17819, #18264).
 
 ---
 
@@ -195,7 +195,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
   Fast scrolling or bulk row selections caused dozens of identical AJAX requests for the same order details, overwhelming the WordPress admin server.
 * **Architectural Fix**:
   Implemented in-flight request deduplication via `inFlightOrderRequests = new Map()` and in-memory order caching via `orderDetailsCache = new Map()`.
-* **Regression Test**: Codified in [`test_full_fetch_improvements.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_full_fetch_improvements.js).
+* **Regression Test**: Codified in [`test_full_fetch_improvements.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_full_fetch_improvements.js).
 
 ---
 
@@ -205,7 +205,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
   Addresses providing only an upazila name (e.g. `Titas`) without an explicit district name defaulted to Dhaka.
 * **Architectural Fix (Invariant 8)**:
   Constructed a Reverse Zone Inference index mapping all ~495 Bangladesh upazilas directly to their parent district (e.g. `Titas` -> `Cumilla`, `Sharsha` -> `Jashore`).
-* **Regression Test**: Codified in [`test_parser.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_parser.js) (Test 19).
+* **Regression Test**: Codified in [`test_parser.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_parser.js) (Test 19).
 
 ---
 
@@ -219,7 +219,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
   Mock element objects created in unit tests had a `className` string property but did not implement the full `classList` DOM API.
 * **Architectural Fix**:
   Added safe duck-typing: `(badge.classList && typeof badge.classList.contains === "function") ? badge.classList.contains(...) : (badge.className && badge.className.includes(...))`.
-* **Regression Test**: Codified in [`test_whatsapp_active_chat.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_whatsapp_active_chat.js).
+* **Regression Test**: Codified in [`test_whatsapp_active_chat.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_whatsapp_active_chat.js).
 
 ---
 
@@ -238,7 +238,7 @@ This document provides a comprehensive post-mortem, root cause analysis (RCA), a
     return sendResponse({ success: false, error: "Missing or invalid phone parameter" });
   }
   ```
-* **Regression Test**: Codified in [`test_local_rating_cache_reuse.js`](https://github.com/Sajid-ul-Islam/chrome-extension-delivery-parser/blob/main/test_local_rating_cache_reuse.js).
+* **Regression Test**: Codified in [`test_local_rating_cache_reuse.js`](https://github.com/Sajid-ul-Islam/deen-delivery-parser/blob/main/test_local_rating_cache_reuse.js).
 
 ---
 
