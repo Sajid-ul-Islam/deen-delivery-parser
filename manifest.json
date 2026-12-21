@@ -53,11 +53,14 @@
       "resources": [
         "icons/*",
         "version.json",
-        "pathao_zone_index.json",
-        "pathao_coverage.json"
+        "pathao_zone_index.json"
       ],
       "matches": [
-        "<all_urls>"
+        "https://merchant.pathao.com/*",
+        "https://*.pathao.com/*",
+        "*://deencommerce.com/*",
+        "*://*.deencommerce.com/*",
+        "https://web.whatsapp.com/*"
       ]
     }
   ],
@@ -72,6 +75,7 @@
         "parser.js",
         "storage-engine.js",
         "courier-adapters.js",
+        "deen-assistant.js",
         "content.js",
         "webmcp-provider.js"
       ],
@@ -90,6 +94,7 @@
         "parser.js",
         "storage-engine.js",
         "courier-adapters.js",
+        "deen-assistant.js",
         "woocommerce.js",
         "webmcp-provider.js"
       ],
@@ -105,7 +110,8 @@
       "exclude_matches": [
         "https://merchant.pathao.com/*",
         "https://*.pathao.com/*",
-        "https://pathao.com/*"
+        "https://pathao.com/*",
+        "*://*/wp-admin/*"
       ],
       "js": [
         "parser.js",

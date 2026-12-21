@@ -1,4 +1,4 @@
-﻿# package-cws.ps1 — Creates a clean ZIP for Chrome Web Store submission
+# package-cws.ps1 — Creates a clean ZIP for Chrome Web Store submission
 $ErrorActionPreference = "Stop"
 
 $ManifestPath = Join-Path $PSScriptRoot "manifest.json"
@@ -8,8 +8,12 @@ if (-not (Test-Path $ManifestPath)) {
 
 $Manifest = Get-Content $ManifestPath -Raw | ConvertFrom-Json
 $Version = $Manifest.version
+$DistDir = Join-Path $PSScriptRoot "dist"
+if (-not (Test-Path $DistDir)) {
+    New-Item -ItemType Directory -Path $DistDir | Out-Null
+}
 $PackageName = "deen-delivery-parser-v$Version.zip"
-$OutputPath = Join-Path $PSScriptRoot $PackageName
+$OutputPath = Join-Path $DistDir $PackageName
 
 Write-Host "📦 Packaging DEEN Delivery Parser v$Version for Chrome Web Store..." -ForegroundColor Cyan
 

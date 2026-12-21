@@ -784,7 +784,7 @@
     pill.innerHTML = `
       <span class="deen-phone-pill-icon">⚡</span>
       <span class="deen-phone-pill-text">
-        <span class="deen-phone-pill-number">${phone}</span>
+        <span class="deen-phone-pill-number">${escapeHTML(phone)}</span>
         <span style="opacity: 0.5; font-size: 11px;">|</span>
         <span style="color: #cbd5e1;">📊 Check Rating</span>
       </span>

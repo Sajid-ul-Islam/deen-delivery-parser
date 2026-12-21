@@ -1018,8 +1018,11 @@
     consequentialHint: false,
     execute: async (params) => {
       const p = params || {};
-      if (_assistant && typeof _assistant.generateDeenAssistantReply === "function") {
-        const reply = await _assistant.generateDeenAssistantReply({
+      const assistant = _assistant ||
+        (typeof window !== "undefined" && window.DeenAssistant ? window.DeenAssistant : null) ||
+        (typeof globalThis !== "undefined" && globalThis.DeenAssistant ? globalThis.DeenAssistant : null);
+      if (assistant && typeof assistant.generateDeenAssistantReply === "function") {
+        const reply = await assistant.generateDeenAssistantReply({
           query: p.query,
           records: p.records || [],
           metrics: p.metrics || null,
@@ -1034,9 +1037,8 @@
         };
       }
       return {
-        success: true,
-        answer: "DEEN Assistant Core is active.",
-        source: "simulated"
+        success: false,
+        error: "DEEN Assistant Core is unavailable in this page context."
       };
     }
   });

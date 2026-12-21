@@ -1379,7 +1379,7 @@ async function loadRuntimeEnv() {
  * Compares latest remote commit against the installed commit SHA.
  */
 const GITHUB_REPO = "Sajid-ul-Islam/deen-delivery-parser";
-const INSTALLED_COMMIT_SHORT = "6f5e3f6"; // Fallback base commit
+const INSTALLED_COMMIT_SHORT = "1d60019"; // Fallback base commit
 
 /**
  * Local version information resolver

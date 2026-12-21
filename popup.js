@@ -787,6 +787,9 @@ function checkPendingStorage() {
 }
 
 function escapeHTML(str) {
+  if (typeof globalThis !== "undefined" && typeof globalThis.escapeHTML === "function" && globalThis.escapeHTML !== escapeHTML) {
+    return globalThis.escapeHTML(str);
+  }
   if (str === null || str === undefined) return "";
   return String(str)
     .replace(/&/g, "&amp;")
@@ -932,7 +935,7 @@ function initSyncTab() {
         ratingCardEl.innerHTML = `
           <div style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 12px; color: #94a3b8;">
             <span class="pulse-indicator"></span>
-            <span>Checking courier rating for <strong>${phone}</strong> in Pathao & Steadfast...</span>
+            <span>Checking courier rating for <strong>${escapeHTML(phone)}</strong> in Pathao & Steadfast...</span>
           </div>
         `;
       }
@@ -969,9 +972,9 @@ function initSyncTab() {
         ratingCardEl.innerHTML = `
           <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(99, 102, 241, 0.35); border-radius: 8px; padding: 12px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-              <span style="font-family: monospace; font-size: 14px; font-weight: 700; color: #38bdf8;">${data.phone}</span>
+              <span style="font-family: monospace; font-size: 14px; font-weight: 700; color: #38bdf8;">${escapeHTML(data.phone)}</span>
               <span style="background: ${data.riskLevel === 'high' ? 'rgba(239, 68, 68, 0.2)' : (data.riskLevel === 'medium' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.2)')}; color: ${riskBadgeColor}; border: 1px solid ${riskBadgeColor}; border-radius: 9999px; padding: 2px 8px; font-size: 10.5px; font-weight: 700;">
-                ${data.riskLabel}
+                ${escapeHTML(data.riskLabel)}
               </span>
             </div>
 
@@ -1437,7 +1440,7 @@ function initTinyFishAgentRunner() {
   let activePort = null;
   let activeRunId = null;
 
-  function setStatus(label, color) {
+  function setTinyFishStatus(label, color) {
     if (!runStatus) return;
     runStatus.textContent = label;
     if (color) runStatus.style.color = color;
@@ -1528,7 +1531,7 @@ function initTinyFishAgentRunner() {
         } catch (e) {}
         activePort = null;
       }
-      setStatus("Cancelled", "#f59e0b");
+      setTinyFishStatus("Cancelled", "#f59e0b");
       appendLog("⏹ Cancelled by user.");
       resetRunButtons(false);
     });
@@ -1569,12 +1572,12 @@ function initTinyFishAgentRunner() {
       streamLink.classList.add("hidden");
       streamLink.href = "#";
     }
-    setStatus("Connecting...", "#38bdf8");
+    setTinyFishStatus("Connecting...", "#38bdf8");
     appendLog(`🚀 Starting TinyFish (${browserProfile}) on ${url}...`);
     resetRunButtons(true);
 
     if (typeof chrome === "undefined" || !chrome.runtime || !chrome.runtime.connect) {
-      setStatus("Unavailable", "#ef4444");
+      setTinyFishStatus("Unavailable", "#ef4444");
       appendLog("❌ Extension runtime port unavailable.");
       resetRunButtons(false);
       return;
@@ -1598,27 +1601,27 @@ function initTinyFishAgentRunner() {
             streamLink.href = evt.streaming_url;
             streamLink.classList.remove("hidden");
           }
-          setStatus("Live Running", "#38bdf8");
+          setTinyFishStatus("Live Running", "#38bdf8");
           appendLog(`📺 Live stream ready (${evt.run_id || "run"})`);
         } else if (evt.type === "PROGRESS") {
-          setStatus("Running...", "#38bdf8");
+          setTinyFishStatus("Running...", "#38bdf8");
           appendLog(`• ${evt.purpose || evt.message || JSON.stringify(evt)}`);
         } else if (evt.type === "COMPLETE") {
-          setStatus(evt.status || "COMPLETED", evt.status === "FAILED" ? "#ef4444" : "#10b981");
+          setTinyFishStatus(evt.status || "COMPLETED", evt.status === "FAILED" ? "#ef4444" : "#10b981");
           appendLog(`\n✅ Result:\n${JSON.stringify(evt.result !== undefined ? evt.result : evt, null, 2)}`);
         }
       } else if (msg.type === "tinyfish_done") {
         const res = msg.result || {};
         if (res.error) {
-          setStatus("Failed", "#ef4444");
+          setTinyFishStatus("Failed", "#ef4444");
           appendLog(`❌ ${res.error}`);
         } else if (!res.events || !res.events.some(e => e.type === "COMPLETE")) {
-          setStatus(res.status || "Done", res.success ? "#10b981" : "#ef4444");
+          setTinyFishStatus(res.status || "Done", res.success ? "#10b981" : "#ef4444");
           appendLog(JSON.stringify(res.result !== undefined ? res.result : res, null, 2));
         }
         resetRunButtons(false);
       } else if (msg.type === "tinyfish_error") {
-        setStatus("Error", "#ef4444");
+        setTinyFishStatus("Error", "#ef4444");
         appendLog(`❌ ${msg.error || "Unknown TinyFish error"}`);
         resetRunButtons(false);
       }
@@ -1651,7 +1654,7 @@ function initCredentialsManager() {
 
   if (!btnSaveCred) return;
 
-  function setStatus(badgeText, isActive) {
+  function setCredentialStatus(badgeText, isActive) {
     if (!credStatus) return;
     credStatus.textContent = badgeText;
     credStatus.className = `cred-status-badge ${isActive ? "active" : "missing"}`;
@@ -1678,7 +1681,7 @@ function initCredentialsManager() {
         if (credPassword && res.hasPassword) credPassword.placeholder = "•••••••• (Configured)";
 
         const hasFull = Boolean(res.clientId && (res.hasSecret || res.hasBearerToken));
-        setStatus(hasFull ? "Active / Configured" : "Not Configured", hasFull);
+        setCredentialStatus(hasFull ? "Active / Configured" : "Not Configured", hasFull);
       }
     });
   }
@@ -1703,7 +1706,7 @@ function initCredentialsManager() {
           if (res && res.hasCredentials) {
             if (credClientId && res.clientId) credClientId.value = res.clientId;
             if (credUsername && res.username) credUsername.value = res.username;
-            setStatus("Active (.env)", true);
+            setCredentialStatus("Active (.env)", true);
             showCredFeedback("✅ Loaded successfully from .env file directly!");
             showToast("✅ Loaded credentials from .env file!");
           } else {
@@ -1748,7 +1751,7 @@ function initCredentialsManager() {
         }
 
         if (res && res.success) {
-          setStatus("Active / Configured", true);
+          setCredentialStatus("Active / Configured", true);
           showCredFeedback("✅ Pathao API credentials saved & token cache refreshed!");
           showToast("💾 Credentials saved successfully!");
         } else {

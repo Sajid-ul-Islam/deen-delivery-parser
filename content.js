@@ -744,6 +744,9 @@
   }
 
   function escapeHTML(str) {
+    if (typeof globalThis !== "undefined" && typeof globalThis.escapeHTML === "function") {
+      return globalThis.escapeHTML(str);
+    }
     if (str === null || str === undefined) return "";
     return String(str)
       .replace(/&/g, "&amp;")

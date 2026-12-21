@@ -25,7 +25,8 @@ const suites = [
   'test_pricing_rules_config.js',
   'test_whatsapp_queue_and_ndr.js',
   'test_invoice_reconciliation.js',
-  'test_wcag22_and_sku.js'
+  'test_wcag22_and_sku.js',
+  'test_scalability_enterprise.js'
 ];
 
 let failed = 0;

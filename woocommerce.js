@@ -1618,7 +1618,10 @@
   }
 
   function escapeHTML(str) {
-    if (!str) return "";
+    if (typeof _parser !== "undefined" && _parser && typeof _parser.escapeHTML === "function") {
+      return _parser.escapeHTML(str);
+    }
+    if (str === null || str === undefined) return "";
     return String(str)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -5088,14 +5091,166 @@
         <button type="button" class="deen-ptc-btn deen-ptc-btn-full" id="deen-ptc-btn-bulk-clean-names">
           👤 Normalize All Names
         </button>
-        <span class="deen-ptc-status-hint" id="deen-ptc-bulk-status"></span>
+        <button type="button" class="deen-ptc-btn deen-ptc-btn-guess" id="deen-ptc-btn-bulk-copy-tsv" title="Copy all rows formatted for direct paste into Pathao Bulk Order (ItemType cell)">
+          📋 Copy for Pathao Bulk
+        </button>
+        <span class="deen-ptc-status-hint" id="deen-ptc-bulk-status" role="status" aria-live="polite"></span>
       `;
 
       footerOrHeader.prepend(bulkHelper);
 
       const bulkCleanBtn = bulkHelper.querySelector("#deen-ptc-btn-bulk-clean");
       const bulkCleanNamesBtn = bulkHelper.querySelector("#deen-ptc-btn-bulk-clean-names");
+      const bulkCopyTsvBtn = bulkHelper.querySelector("#deen-ptc-btn-bulk-copy-tsv");
       const bulkStatus = bulkHelper.querySelector("#deen-ptc-bulk-status");
+
+      const setBulkStatus = (msg) => {
+        if (!bulkStatus) return;
+        bulkStatus.textContent = msg;
+        setTimeout(() => { if (bulkStatus && bulkStatus.textContent === msg) bulkStatus.textContent = ""; }, 4500);
+      };
+
+      const getNormNameFn = () => {
+        let fn = typeof normalizeCustomerName === "function" ? normalizeCustomerName : null;
+        if (!fn && typeof _parser !== "undefined" && _parser && typeof _parser.normalizeCustomerName === "function") {
+          fn = _parser.normalizeCustomerName;
+        }
+        if (!fn && typeof require !== "undefined") {
+          try { fn = require("./parser.js").normalizeCustomerName; } catch (e) {}
+        }
+        return fn;
+      };
+
+      const getFullAddrFn = () => {
+        let fn = typeof buildFullAddress === "function" ? buildFullAddress : null;
+        if (!fn && typeof _parser !== "undefined" && _parser && typeof _parser.buildFullAddress === "function") {
+          fn = _parser.buildFullAddress;
+        }
+        if (!fn && typeof require !== "undefined") {
+          try { fn = require("./parser.js").buildFullAddress; } catch (e) {}
+        }
+        return fn;
+      };
+
+      const getParseBDAddressFn = () => {
+        let fn = typeof parseBDAddress === "function" ? parseBDAddress : null;
+        if (!fn && typeof _parser !== "undefined" && _parser && typeof _parser.parseBDAddress === "function") {
+          fn = _parser.parseBDAddress;
+        }
+        if (!fn && typeof require !== "undefined") {
+          try { fn = require("./parser.js").parseBDAddress; } catch (e) {}
+        }
+        return fn;
+      };
+
+      const findBulkModalTableInfo = () => {
+        // Prefer master Handsontable table so we never pick a frozen header/corner clone
+        const masterTable = bulkModal.querySelector(".ht_master table.htCore");
+        const candidates = masterTable
+          ? [masterTable]
+          : Array.from(bulkModal.querySelectorAll("table.htCore, table"));
+
+        for (const table of candidates) {
+          const cloneTopHeader = bulkModal.querySelector(".ht_clone_top thead tr");
+          const headerRow = table.querySelector("thead tr") || cloneTopHeader || table.querySelector("tr");
+          if (!headerRow) continue;
+
+          // Use ALL child cells (th + td) so index i matches tbodyRow.children[i] 1-to-1
+          // (Handsontable puts row number inside <th class="rowHeader"> in tbody!)
+          const headerEls = headerRow.children && headerRow.children.length > 0
+            ? Array.from(headerRow.children)
+            : Array.from(headerRow.querySelectorAll("th, td"));
+          const headers = headerEls.map(c => (c.textContent || "").replace(/[\u25BC\u25BE\u25B2\u25B4▼▲]+/g, "").replace(/\s+/g, " ").trim());
+          const joined = headers.join(" ");
+          if (!/address/i.test(joined) && !/recipient/i.test(joined) && !/order\s*id/i.test(joined)) continue;
+
+          const colIdx = (rx, excl) => headers.findIndex(h => rx.test(h) && (!excl || !excl.test(h)));
+          const orderIdCol = colIdx(/order\s*id/i);
+          const nameCol = colIdx(
+            /(?:recipient\s*name|customer\s*name|^name$)/i,
+            /(?:address|phone|mobile|email|store|city|zone|area|weight|price|cod|secondary|item)/i
+          );
+          const phoneCol = colIdx(/(?:phone|mobile)/i, /secondary/i);
+          const addrCol = colIdx(/address/i);
+          const codCol = colIdx(/(?:collectable|amount|cod|total|price)/i);
+          const noteCol = colIdx(/(?:^note$|item\s*desc|description)/i, /special\s*instruction/i);
+          const specialInstCol = colIdx(/special\s*instruction/i);
+          const itemTypeCol = colIdx(/item\s*type/i);
+          const qtyCol = colIdx(/(?:quantity|qty)/i);
+          const weightCol = colIdx(/weight/i);
+
+          const tbodyRows = Array.from(table.querySelectorAll("tbody tr")).filter(tr => {
+            if (tr === headerRow) return false;
+            const tds = tr.querySelectorAll("td");
+            return tds.length > 0;
+          });
+
+          const getRowCell = (tr, idx) => {
+            if (!tr || idx < 0) return null;
+            const allCells = tr.children && tr.children.length > 0
+              ? Array.from(tr.children)
+              : Array.from(tr.querySelectorAll("th, td"));
+            if (allCells.length === headers.length) {
+              return allCells[idx] || null;
+            }
+            // Fallback: if tbody has no leading row-header <th>, shift by the number of leading empty header cells
+            const tds = Array.from(tr.querySelectorAll("td"));
+            const leadingEmpty = headers[0] === "" && allCells.length === headers.length - 1 ? 1 : 0;
+            return (tds[idx - leadingEmpty] || allCells[idx] || null);
+          };
+
+          return {
+            table,
+            headers,
+            tbodyRows,
+            getRowCell,
+            orderIdCol,
+            nameCol,
+            phoneCol,
+            addrCol,
+            codCol,
+            noteCol,
+            specialInstCol,
+            itemTypeCol,
+            qtyCol,
+            weightCol
+          };
+        }
+        return null;
+      };
+
+      const getCellText = (cell) => {
+        if (!cell) return "";
+        const inp = cell.querySelector ? cell.querySelector("input, textarea") : null;
+        if (inp && typeof inp.value === "string") return inp.value.trim();
+        return (cell.textContent || "").trim();
+      };
+
+      const setCellText = (cell, newVal) => {
+        if (!cell) return false;
+        const inp = cell.querySelector ? cell.querySelector("input, textarea") : null;
+        if (inp && typeof inp.value === "string") {
+          if (inp.value === newVal) return false;
+          inp.value = newVal;
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+          inp.dispatchEvent(new Event("change", { bubbles: true }));
+          return true;
+        }
+        const cur = (cell.textContent || "").trim();
+        if (cur === newVal) return false;
+        cell.textContent = newVal;
+        if (cell.dataset) cell.dataset.deenOriginal = cur;
+        return true;
+      };
+
+      const sanitizeTsvCell = (val) => String(val === null || val === undefined ? "" : val).replace(/[\t\r\n]+/g, " ").trim();
+
+      const formatCleanAddress = (raw) => {
+        if (!raw) return "";
+        const buildFull = getFullAddrFn();
+        const cleaned = buildFull ? buildFull(raw) : normalizeAddressForPathao(raw);
+        return (cleaned || normalizeAddressForPathao(raw) || raw).replace(/[,.\s-]+$/, "").trim();
+      };
 
       if (bulkCleanBtn) {
         bulkCleanBtn.addEventListener("click", () => {
@@ -5110,8 +5265,8 @@
             data.forEach((row, rowIdx) => {
               const current = row[addrColIdx];
               if (current && typeof current === "string") {
-                const cleaned = normalizeAddressForPathao(current);
-                if (cleaned !== current) {
+                const cleaned = formatCleanAddress(current);
+                if (cleaned && cleaned !== current) {
                   hot.setDataAtCell(rowIdx, addrColIdx, cleaned);
                   count++;
                 }
@@ -5120,42 +5275,48 @@
             hot.render();
           }
 
+          // DOM Table fallback (works in Chrome isolated content script world!)
+          const tableInfo = findBulkModalTableInfo();
+          if (tableInfo && tableInfo.addrCol >= 0) {
+            tableInfo.tbodyRows.forEach(tr => {
+              const cell = tableInfo.getRowCell(tr, tableInfo.addrCol);
+              const raw = getCellText(cell);
+              if (!raw) return;
+              const cleaned = formatCleanAddress(raw);
+              if (cleaned && cleaned !== raw && setCellText(cell, cleaned)) {
+                count++;
+              }
+            });
+          }
+
           const textareas = bulkModal.querySelectorAll("textarea, input[name*='address'], td[data-col*='address']");
           textareas.forEach(ta => {
             if (ta.value) {
-              const cleaned = normalizeAddressForPathao(ta.value);
-              if (cleaned !== ta.value) {
+              const cleaned = formatCleanAddress(ta.value);
+              if (cleaned && cleaned !== ta.value) {
                 ta.value = cleaned;
+                ta.dispatchEvent(new Event("input", { bubbles: true }));
                 ta.dispatchEvent(new Event("change", { bubbles: true }));
                 count++;
               }
             }
           });
 
-          if (bulkStatus) {
-            bulkStatus.textContent = `✅ Normalized ${count} addresses!`;
-            setTimeout(() => { if (bulkStatus) bulkStatus.textContent = ""; }, 3000);
-          }
+          setBulkStatus(count > 0 ? `✅ Normalized ${count} address${count > 1 ? "es" : ""}!` : "✨ Addresses already clean");
         });
       }
 
       if (bulkCleanNamesBtn) {
         bulkCleanNamesBtn.addEventListener("click", () => {
-          let normFn = typeof normalizeCustomerName === "function" ? normalizeCustomerName : null;
-          if (!normFn && typeof _parser.normalizeCustomerName === "function") {
-            normFn = _parser.normalizeCustomerName;
-          }
-          if (!normFn && typeof require !== "undefined") {
-            try { normFn = require("./parser.js").normalizeCustomerName; } catch (e) {}
-          }
-
+          const normFn = getNormNameFn();
           let count = 0;
+
           if (normFn && typeof window !== "undefined" && window.hotInstance && typeof window.hotInstance.getData === "function") {
             const hot = window.hotInstance;
             const data = hot.getData();
             const colHeaders = hot.getColHeader() || [];
             let nameColIdx = colHeaders.findIndex(h =>
-              /(?:name|recipient|customer)/i.test(h) && !/(?:address|phone|mobile|email|store|city|zone|area|weight|price|cod)/i.test(h)
+              /(?:name|recipient|customer)/i.test(h) && !/(?:address|phone|mobile|email|store|city|zone|area|weight|price|cod|secondary)/i.test(h)
             );
             if (nameColIdx === -1) nameColIdx = 0;
 
@@ -5172,7 +5333,21 @@
             hot.render();
           }
 
+          // DOM Table fallback (works in Chrome isolated content script world!)
           if (normFn) {
+            const tableInfo = findBulkModalTableInfo();
+            if (tableInfo && tableInfo.nameCol >= 0) {
+              tableInfo.tbodyRows.forEach(tr => {
+                const cell = tableInfo.getRowCell(tr, tableInfo.nameCol);
+                const raw = getCellText(cell);
+                if (!raw) return;
+                const cleaned = normFn(raw);
+                if (cleaned && cleaned !== raw && setCellText(cell, cleaned)) {
+                  count++;
+                }
+              });
+            }
+
             const nameInputs = bulkModal.querySelectorAll(
               "input[name*='name'], input[name*='recipient'], input[name*='customer_name'], td[data-col*='name'] input, td[data-col*='name'] textarea"
             );
@@ -5189,9 +5364,154 @@
             });
           }
 
-          if (bulkStatus) {
-            bulkStatus.textContent = `✅ Normalized ${count} customer names!`;
-            setTimeout(() => { if (bulkStatus) bulkStatus.textContent = ""; }, 3000);
+          setBulkStatus(count > 0 ? `✅ Normalized ${count} customer name${count > 1 ? "s" : ""}!` : "✨ Names already clean");
+        });
+      }
+
+      if (bulkCopyTsvBtn) {
+        bulkCopyTsvBtn.addEventListener("click", async () => {
+          const normNameFn = getNormNameFn();
+          const parseBD = getParseBDAddressFn();
+          const storeName = "DEEN";
+
+          const extractedRows = [];
+
+          // 1. Try Handsontable instance if accessible
+          if (typeof window !== "undefined" && window.hotInstance && typeof window.hotInstance.getData === "function") {
+            const hot = window.hotInstance;
+            const data = hot.getData() || [];
+            const headers = (hot.getColHeader() || []).map(h => String(h || "").trim());
+            const colIdx = (rx, excl) => headers.findIndex(h => rx.test(h) && (!excl || !excl.test(h)));
+            const orderIdCol = colIdx(/order\s*id/i);
+            const nameCol = colIdx(/(?:recipient\s*name|customer\s*name|^name$)/i, /(?:address|phone|mobile|email|store|city|zone|area|weight|price|cod|secondary|item)/i);
+            const phoneCol = colIdx(/(?:phone|mobile)/i, /secondary/i);
+            const addrCol = colIdx(/address/i);
+            const codCol = colIdx(/(?:collectable|amount|cod|total|price)/i);
+            const noteCol = colIdx(/(?:^note$|item\s*desc|description)/i, /special\s*instruction/i);
+            const specialInstCol = colIdx(/special\s*instruction/i);
+            const itemTypeCol = colIdx(/item\s*type/i);
+            const qtyCol = colIdx(/(?:quantity|qty)/i);
+            const weightCol = colIdx(/weight/i);
+
+            data.forEach(row => {
+              const orderId = orderIdCol >= 0 ? String(row[orderIdCol] || "").trim() : "";
+              const name = nameCol >= 0 ? String(row[nameCol] || "").trim() : "";
+              const phone = phoneCol >= 0 ? String(row[phoneCol] || "").trim() : "";
+              const addr = addrCol >= 0 ? String(row[addrCol] || "").trim() : "";
+              const cod = codCol >= 0 ? String(row[codCol] || "").trim() : "";
+              const note = noteCol >= 0 ? String(row[noteCol] || "").trim() : "";
+              const specialInst = specialInstCol >= 0 ? String(row[specialInstCol] || "").trim() : "";
+              const itemType = itemTypeCol >= 0 ? String(row[itemTypeCol] || "").trim() : "";
+              const qty = qtyCol >= 0 ? String(row[qtyCol] || "").trim() : "";
+              const weight = weightCol >= 0 ? String(row[weightCol] || "").trim() : "";
+              if (orderId || phone || name || addr) {
+                extractedRows.push({ orderId, name, phone, addr, cod, note, specialInst, itemType, qty, weight });
+              }
+            });
+          }
+
+          // 2. Fallback to DOM table (Chrome isolated world)
+          if (extractedRows.length === 0) {
+            const tableInfo = findBulkModalTableInfo();
+            if (tableInfo) {
+              tableInfo.tbodyRows.forEach(tr => {
+                const orderId = tableInfo.orderIdCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.orderIdCol)) : "";
+                const name = tableInfo.nameCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.nameCol)) : "";
+                const phone = tableInfo.phoneCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.phoneCol)) : "";
+                const addr = tableInfo.addrCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.addrCol)) : "";
+                const cod = tableInfo.codCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.codCol)) : "";
+                const note = tableInfo.noteCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.noteCol)) : "";
+                const specialInst = tableInfo.specialInstCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.specialInstCol)) : "";
+                const itemType = tableInfo.itemTypeCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.itemTypeCol)) : "";
+                const qty = tableInfo.qtyCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.qtyCol)) : "";
+                const weight = tableInfo.weightCol >= 0 ? getCellText(tableInfo.getRowCell(tr, tableInfo.weightCol)) : "";
+                if (orderId || phone || name || addr) {
+                  extractedRows.push({ orderId, name, phone, addr, cod, note, specialInst, itemType, qty, weight });
+                }
+              });
+            }
+          }
+
+          if (extractedRows.length === 0) {
+            setBulkStatus("⚠️ No orders found in table");
+            return;
+          }
+
+          // Exact 14-column Pathao Bulk Order format (paste into row 1, ItemType cell):
+          // ItemType | StoreName | MerchantOrderId | RecipientName(*) | RecipientPhone(*) |
+          // RecipientAddress(*) | RecipientCity(*) | RecipientZone(*) | RecipientArea |
+          // AmountToCollect(*) | ItemQuantity | ItemWeight | ItemDesc | SpecialInstruction
+          const tsvLines = extractedRows.map(r => {
+            const rawItemType = sanitizeTsvCell(r.itemType).replace(/[\u25BC\u25BE▼]+/g, "").trim().toLowerCase();
+            const itemType = (rawItemType === "parcel" || rawItemType === "exchange" || rawItemType === "document")
+              ? rawItemType
+              : (/exchange/i.test(r.note) ? "exchange" : "parcel");
+            const cleanOrderId = sanitizeTsvCell(r.orderId).replace(/^#/, "");
+            const cleanName = sanitizeTsvCell(normNameFn ? normNameFn(r.name) : r.name);
+            const cleanPhone = sanitizeTsvCell(typeof normalizeBDPhone === "function" ? (normalizeBDPhone(r.phone) || r.phone) : r.phone);
+            const parsed = parseBD ? parseBD(r.addr) : null;
+            const cleanAddr = sanitizeTsvCell(normalizeAddressForPathao(r.addr).replace(/[,.\s-]+$/, "").trim() || formatCleanAddress(r.addr));
+            const city = sanitizeTsvCell((parsed && (parsed.district || parsed.pathaoCityName)) || "");
+            const rawZone = (parsed && parsed.zone) ? String(parsed.zone).trim() : "";
+            const pathaoZone = (parsed && parsed.pathaoZoneName) ? String(parsed.pathaoZoneName).trim() : "";
+            const zone = sanitizeTsvCell(
+              (rawZone && (!pathaoZone || (/\bsadar\b/i.test(pathaoZone) && !/\bsadar\b/i.test(rawZone))))
+                ? rawZone
+                : (pathaoZone || rawZone)
+            );
+            const area = "";
+            const numericCod = sanitizeTsvCell(String(bengaliToAsciiDigits(r.cod || "")).replace(/[^0-9.]/g, "")) || "0";
+            const qty = sanitizeTsvCell(String(bengaliToAsciiDigits(r.qty || "")).replace(/[^0-9]/g, "")) || "1";
+            const weight = sanitizeTsvCell(String(bengaliToAsciiDigits(r.weight || "")).replace(/[^0-9.]/g, "")) || "0.5";
+            const itemDesc = sanitizeTsvCell(r.note);
+            const specialInstruction = sanitizeTsvCell(r.specialInst);
+
+            return [
+              itemType,
+              sanitizeTsvCell(storeName),
+              cleanOrderId,
+              cleanName,
+              cleanPhone,
+              cleanAddr,
+              city,
+              zone,
+              area,
+              numericCod,
+              qty,
+              weight,
+              itemDesc,
+              specialInstruction
+            ].join("\t");
+          });
+
+          const tsv = tsvLines.join("\n");
+          let copied = false;
+
+          if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            try {
+              await navigator.clipboard.writeText(tsv);
+              copied = true;
+            } catch (e) {}
+          }
+
+          if (!copied && typeof document !== "undefined") {
+            try {
+              const ta = document.createElement("textarea");
+              ta.value = tsv;
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.focus();
+              ta.select();
+              copied = document.execCommand("copy");
+              document.body.removeChild(ta);
+            } catch (e) {}
+          }
+
+          if (copied) {
+            setBulkStatus(`✅ Copied ${extractedRows.length} order${extractedRows.length > 1 ? "s" : ""}! Paste into ItemType cell on Pathao Bulk.`);
+          } else {
+            setBulkStatus("⚠️ Clipboard copy blocked — check browser permissions");
           }
         });
       }
