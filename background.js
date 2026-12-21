@@ -184,6 +184,11 @@ if (typeof chrome !== "undefined" && chrome.runtime) {
         }
         handleCustomerRatingRequest(request.phone, sendResponse, Boolean(request.forceRefresh));
         return true; // Keep message channel open for async response
+      } else if (request && request.action === "force_sync_pathao_token") {
+        forceSyncPathaoToken()
+          .then(res => sendResponse(res))
+          .catch(err => sendResponse({ success: false, error: err ? err.message : String(err) }));
+        return true;
       } else if (request && request.action === "guess_address_online") {
         handleOnlineAddressGuess(request.query, sendResponse);
         return true; // Keep message channel open for async response
@@ -1494,16 +1499,54 @@ if (typeof chrome !== "undefined" && chrome.runtime) {
 }
 
 /**
- * Helper to get Pathao token from local storage, .env / env.js credentials, or Chrome cookies
+ * Decode JWT payload `exp` claim in milliseconds (returns null if non-JWT or missing exp)
  */
-async function getPathaoToken() {
-  // 1. Check storage for existing valid token
-  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+function getJwtExpiryMs(tok) {
+  if (!tok || typeof tok !== "string") return null;
+  const parts = tok.trim().split(".");
+  if (parts.length !== 3 || !parts[0].startsWith("eyJ")) return null;
+  try {
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    const jsonStr = typeof atob === "function"
+      ? atob(padded)
+      : Buffer.from(padded, "base64").toString("utf8");
+    const payload = JSON.parse(jsonStr);
+    if (payload && typeof payload.exp === "number" && payload.exp > 0) {
+      return payload.exp * 1000;
+    }
+  } catch (e) {}
+  return null;
+}
+
+/**
+ * Validate that a candidate token is a well-formed, unexpired JWT (prevents random cookies hijacking auth)
+ */
+function isValidJwtToken(tok) {
+  if (!tok || typeof tok !== "string") return false;
+  const trimmed = tok.trim();
+  const parts = trimmed.split(".");
+  if (parts.length !== 3 || !trimmed.startsWith("eyJ") || trimmed.length < 40) return false;
+  const expMs = getJwtExpiryMs(trimmed);
+  if (expMs !== null && Date.now() >= expMs - 60000) return false;
+  return true;
+}
+
+/**
+ * Helper to get Pathao token from local storage, .env / env.js credentials, WooCommerce B2B plugin, or validated JWT cookies
+ */
+async function getPathaoToken(options = {}) {
+  const skipCache = Boolean(options && (options.skipCache || options.forceFresh));
+
+  // 1. Check storage for existing valid, unexpired token
+  if (!skipCache && typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
     try {
       const store = await new Promise(r => chrome.storage.local.get(["pathao_merchant_token", "pathao_token_expiry"], r));
       if (store && store.pathao_merchant_token && store.pathao_merchant_token.length > 20) {
-        if (!store.pathao_token_expiry || Date.now() < store.pathao_token_expiry - 60000) {
-          return store.pathao_merchant_token;
+        const storedTok = store.pathao_merchant_token.trim();
+        const expMs = store.pathao_token_expiry || getJwtExpiryMs(storedTok);
+        if (!expMs || Date.now() < expMs - 60000) {
+          return storedTok;
         }
       }
     } catch (e) { }
@@ -1527,35 +1570,33 @@ async function getPathaoToken() {
     }
   }
 
-  // 3. Check chrome.cookies for merchant.pathao.com
+  // 3. Prefer WooCommerce Pathao plugin B2B bridge BEFORE scanning cookies
+  //    (prevents unrelated tracking/CSRF cookies from blocking real B2B auth!)
+  try {
+    const wcToken = await fetchPathaoTokenFromWooCommercePlugin();
+    if (wcToken) return wcToken;
+  } catch (e) { }
+
+  // 4. Check chrome.cookies for merchant.pathao.com / pathao.com — STRICTLY validate as unexpired JWT
   if (typeof chrome !== "undefined" && chrome.cookies) {
     const candidateNames = [
-      "token", "access_token", "accessToken", "auth_token", "auth",
-      "session_token", "session", "sid", "__session", "refresh_token",
-      "jwt", "id_token", "idToken", "user_token", "api_token",
-      "_p_token", "pathao_token", "auth._token.local", "auth.strategy", "bearer_token"
+      "token", "access_token", "accessToken", "auth_token",
+      "jwt", "id_token", "idToken", "pathao_token", "auth._token.local", "bearer_token"
     ];
     for (const name of candidateNames) {
-      try {
-        const c = await new Promise(r => chrome.cookies.get({ url: "https://merchant.pathao.com", name: name }, r));
-        if (c && c.value) {
-          let val = c.value;
-          try { val = decodeURIComponent(val); } catch (e) { }
-          val = val.replace(/^Bearer\s+/i, "").trim();
-          if (val.length > 20) return val;
-        }
-      } catch (e) { }
-      try {
-        const c = await new Promise(r => chrome.cookies.get({ url: "https://www.pathao.com", name: name }, r));
-        if (c && c.value) {
-          let val = c.value;
-          try { val = decodeURIComponent(val); } catch (e) { }
-          val = val.replace(/^Bearer\s+/i, "").trim();
-          if (val.length > 20) return val;
-        }
-      } catch (e) { }
+      for (const url of ["https://merchant.pathao.com", "https://www.pathao.com"]) {
+        try {
+          const c = await new Promise(r => chrome.cookies.get({ url, name }, r));
+          if (c && c.value) {
+            let val = c.value;
+            try { val = decodeURIComponent(val); } catch (e) { }
+            val = val.replace(/^Bearer\s+/i, "").trim();
+            if (isValidJwtToken(val)) return val;
+          }
+        } catch (e) { }
+      }
     }
-    // Scan all pathao.com domain cookies for JWT pattern
+    // Scan all pathao.com domain cookies strictly for unexpired JWTs
     try {
       const all = await new Promise(r => chrome.cookies.getAll({ domain: "pathao.com" }, r));
       for (const c of (all || [])) {
@@ -1563,19 +1604,96 @@ async function getPathaoToken() {
         let val = c.value;
         try { val = decodeURIComponent(val); } catch (e) { }
         val = val.replace(/^Bearer\s+/i, "").trim();
-        if (val.startsWith("eyJ")) return val;
-        if (val.length > 50 && /^[a-zA-Z0-9\-_\.]+$/.test(val)) return val;
+        if (isValidJwtToken(val)) return val;
       }
     } catch (e) { }
   }
 
-  // 4. Fallback: If no direct Pathao credentials exist, auto-bridge to WooCommerce Pathao plugin
-  try {
-    const wcToken = await fetchPathaoTokenFromWooCommercePlugin();
-    if (wcToken) return wcToken;
-  } catch (e) { }
-
   return null;
+}
+
+/**
+ * Force-sync a fresh Pathao token (clears stale cache, pulls from open Pathao tab or B2B credentials),
+ * then notifies open WooCommerce admin tabs to immediately re-fetch customer ratios.
+ */
+async function forceSyncPathaoToken() {
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+    await new Promise(r => chrome.storage.local.remove(["pathao_merchant_token", "pathao_token_expiry"], r));
+  }
+
+  let freshToken = null;
+  let source = null;
+
+  // 1. Try open merchant.pathao.com tab first (instant JWT capture)
+  if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.query && chrome.scripting && chrome.scripting.executeScript) {
+    try {
+      const openTabs = await new Promise(r => chrome.tabs.query({ url: ["https://merchant.pathao.com/*", "https://*.pathao.com/*"] }, r));
+      for (const t of (openTabs || [])) {
+        try {
+          const injected = await chrome.scripting.executeScript({
+            target: { tabId: t.id },
+            func: () => {
+              const JWT_REGEX = /eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}/;
+              const priorityKeys = ["token", "access_token", "accessToken", "auth_token", "pathao_token", "user", "auth", "persist:root"];
+              for (const k of priorityKeys) {
+                const v = localStorage.getItem(k);
+                if (v) {
+                  const m = v.match(JWT_REGEX);
+                  if (m) return m[0];
+                }
+              }
+              for (let i = 0; i < localStorage.length; i++) {
+                const v = localStorage.getItem(localStorage.key(i));
+                if (v) {
+                  const m = v.match(JWT_REGEX);
+                  if (m) return m[0];
+                }
+              }
+              return null;
+            }
+          });
+          const tok = injected && injected[0] && injected[0].result;
+          if (tok && isValidJwtToken(tok)) {
+            freshToken = tok;
+            source = "pathao_tab";
+            break;
+          }
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  // 2. Fallback to env / WooCommerce B2B / validated cookies
+  if (!freshToken) {
+    freshToken = await getPathaoToken({ skipCache: true, forceFresh: true });
+    if (freshToken) source = "credentials_or_b2b";
+  }
+
+  if (freshToken && typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+    const expMs = getJwtExpiryMs(freshToken) || (Date.now() + 60 * 60 * 1000);
+    await new Promise(r => chrome.storage.local.set({
+      "pathao_merchant_token": freshToken,
+      "pathao_token_expiry": expMs,
+      "pathao_token_updated": Date.now()
+    }, r));
+
+    // Broadcast to all open WooCommerce tabs so visible rows re-fetch ratings immediately
+    if (chrome.tabs && chrome.tabs.query && chrome.tabs.sendMessage) {
+      try {
+        const wcTabs = await new Promise(r => chrome.tabs.query({ url: ["*://*/wp-admin/*"] }, r));
+        for (const tab of (wcTabs || [])) {
+          try { chrome.tabs.sendMessage(tab.id, { action: "pathao_token_synced" }); } catch (e) {}
+        }
+      } catch (e) {}
+    }
+
+    return { success: true, source, expiresAt: expMs };
+  }
+
+  return {
+    success: false,
+    error: "No active Pathao session found. Open merchant.pathao.com once while logged in or save Pathao API credentials in the popup."
+  };
 }
 
 /**
@@ -1909,8 +2027,13 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
 
         if (injected && injected[0] && injected[0].result) {
           const res = injected[0].result;
-          if (res.token && chrome.storage && chrome.storage.local) {
-            chrome.storage.local.set({ "pathao_merchant_token": res.token, "pathao_token_updated": Date.now() });
+          if (res.token && isValidJwtToken(res.token) && chrome.storage && chrome.storage.local) {
+            const expMs = getJwtExpiryMs(res.token) || (Date.now() + 60 * 60 * 1000);
+            chrome.storage.local.set({
+              "pathao_merchant_token": res.token,
+              "pathao_token_expiry": expMs,
+              "pathao_token_updated": Date.now()
+            });
           }
           if (res.success && res.data && !res.data.error) {
             pathaoData = res.data;
@@ -1942,7 +2065,7 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
         for (const ep of endpoints) {
           try {
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 4000);
+            const timeoutId = setTimeout(() => controller.abort(), 8000);
             const fetchResp = await fetch(ep, {
               method: "POST",
               headers: headers,
@@ -1960,13 +2083,13 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
           } catch (e) { }
         }
 
-        // If 401 token expired, re-issue token via credentials and retry once
+        // If 401 token expired, clear token + expiry, force-reissue via fresh credentials, and retry once
         if (pathaoData && pathaoData.status === 401) {
           if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
-            chrome.storage.local.remove(["pathao_merchant_token"]);
+            chrome.storage.local.remove(["pathao_merchant_token", "pathao_token_expiry"]);
           }
-          const freshToken = await getPathaoToken();
-          if (freshToken && freshToken !== token) {
+          const freshToken = await getPathaoToken({ skipCache: true, forceFresh: true });
+          if (freshToken) {
             const retryHeaders = {
               "Content-Type": "application/json",
               "Accept": "application/json",
@@ -1975,7 +2098,7 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
             for (const ep of endpoints) {
               try {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 4000);
+                const timeoutId = setTimeout(() => controller.abort(), 8000);
                 const retryResp = await fetch(ep, {
                   method: "POST",
                   headers: retryHeaders,
@@ -2078,13 +2201,13 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
       riskLevel = "low";
       riskLabel = formattedGrade ? `${formattedGrade} (${successRate}%)` : `Safe Buyer (${successRate}% Success)`;
       riskColor = "#10b981";
-    } else if (successRate >= 60) {
+    } else if (successRate >= 67) {
       riskLevel = "medium";
-      riskLabel = `Caution: Moderate Risk (${cancelled} Returns)`;
+      riskLabel = `Caution: Moderate Risk (${successRate}% • ${cancelled} Returns)`;
       riskColor = "#f59e0b";
     } else {
       riskLevel = "high";
-      riskLabel = `High Return Risk (${successRate}% Delivery Rate!)`;
+      riskLabel = `Risky Customer (<67%: ${successRate}% Success • Ask Advance)`;
       riskColor = "#ef4444";
     }
   } else {

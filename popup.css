@@ -2829,3 +2829,15 @@ tr.row-unsent:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* Unified crisp vector SVG icon alignment */
+.deen-ico {
+  display: inline-block;
+  vertical-align: -2px;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+button > .deen-ico:only-child,
+a > .deen-ico:only-child {
+  margin-right: 0;
+}

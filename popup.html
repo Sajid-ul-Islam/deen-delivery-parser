@@ -14,27 +14,27 @@
     <!-- GitHub Update Notification Banner (Preserved for test_scalability_enterprise.js) -->
     <div id="github-update-banner" class="github-update-banner hidden">
       <div class="update-banner-left">
-        <div class="update-banner-icon">🚀</div>
+        <div class="update-banner-icon"><svg class="deen-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></div>
         <div class="update-banner-content">
           <div class="update-banner-title-row">
             <strong class="update-title">Update Available on GitHub!</strong>
             <span id="update-commit-badge" class="commit-badge">New Commit</span>
           </div>
           <div id="update-commit-msg" class="update-desc">A new version was pushed to the main repository branch.</div>
-          <div class="update-tip-text">💡 Tip: Run <code>update.bat</code> in the extension folder or click below:</div>
+          <div class="update-tip-text"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg> Tip: Run <code>update.bat</code> in the extension folder or click below:</div>
         </div>
       </div>
       <div class="update-banner-actions">
         <button id="btn-download-update" class="btn-update-action btn-update-download" title="Download latest ZIP from GitHub" aria-label="Download latest ZIP from GitHub">
-          <span>📦 Download ZIP</span>
+          <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Download ZIP</span>
         </button>
         <button id="btn-copy-git-pull" class="btn-update-action btn-update-git" title="Copy 'git pull origin main' to clipboard" aria-label="Copy 'git pull origin main' to clipboard">
-          <span>📋 git pull</span>
+          <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>git pull</span>
         </button>
         <button id="btn-reload-update" class="btn-update-action btn-update-reload" title="Hot-reload updated extension in Chrome" aria-label="Hot-reload updated extension in Chrome">
-          <span>🔄 Reload App</span>
+          <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Reload App</span>
         </button>
-        <button id="btn-dismiss-update" class="btn-update-dismiss" title="Dismiss banner" aria-label="Dismiss banner">✕</button>
+        <button id="btn-dismiss-update" class="btn-update-dismiss" title="Dismiss banner" aria-label="Dismiss banner"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
     </div>
 
@@ -51,10 +51,10 @@
       </div>
       <div class="header-badges">
         <button id="btn-open-sidepanel" class="btn-header-update" title="Open in Chrome Side Panel" aria-label="Open in Chrome Side Panel">
-          <span>📌 Side Panel</span>
+          <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>Side Panel</span>
         </button>
         <button id="btn-check-updates-header" class="btn-header-update" title="Check GitHub for Updates" aria-label="Check GitHub for Updates">
-          <span>🔄 Updates</span>
+          <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Updates</span>
         </button>
         <span class="status-beacon">
           <span class="beacon-dot"></span>
@@ -67,19 +67,19 @@
     <!-- Navigation Tabs -->
     <nav class="nav-tabs" role="tablist" aria-label="Main Navigation">
       <button id="nav-btn-deliveries" class="nav-tab active" role="tab" aria-selected="true" aria-controls="tab-current" data-tab="tab-current" title="Parse and export WooCommerce &amp; Pathao orders">
-        <span>📦 Deliveries</span>
+        <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>Deliveries</span>
       </button>
       <button id="nav-btn-courier-check" class="nav-tab" role="tab" aria-selected="false" aria-controls="tab-sync" data-tab="tab-sync" title="Check customer delivery ratio and fraud rating">
-        <span>🛡️ Courier Check</span>
+        <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Courier Check</span>
       </button>
       <button id="nav-btn-store" class="nav-tab" role="tab" aria-selected="false" aria-controls="tab-store" data-tab="tab-store" title="Connect WordPress and Pathao API keys">
-        <span>🌐 Store Connect</span>
+        <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Store Connect</span>
       </button>
-      <button id="nav-btn-whatsapp" class="nav-tab" role="tab" aria-selected="false" aria-controls="tab-quickreply" data-tab="tab-quickreply" title="Configure bKash, Nagad &amp; WhatsApp messages">
-        <span>💬 WhatsApp</span>
+      <button id="nav-btn-whatsapp" class="nav-tab" role="tab" aria-selected="false" aria-controls="tab-quickreply" data-tab="tab-quickreply" title="Configure bKash Payment &amp; WhatsApp messages">
+        <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>WhatsApp</span>
       </button>
       <button id="nav-btn-webmcp" class="nav-tab nav-tab-ai" role="tab" aria-selected="false" aria-controls="tab-webmcp" data-tab="tab-webmcp" title="W3C WebMCP AI Agent Tools">
-        <span>⚡ AI Tools</span>
+        <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>AI Tools</span>
       </button>
       <!-- Hidden compatibility tab for context menu & pending text storage -->
       <button id="nav-btn-paste" class="nav-tab hidden" role="tab" aria-selected="false" aria-controls="tab-paste" data-tab="tab-paste" style="display:none;" tabindex="-1"></button>
@@ -94,10 +94,10 @@
       <!-- Input Mode Sub-Bar: Active Page vs Paste Text -->
       <div class="delivery-sub-nav" role="tablist" aria-label="Delivery Input Mode">
         <button type="button" id="sub-tab-btn-extract" class="delivery-sub-tab active" role="tab" aria-selected="true" aria-controls="view-extract" data-sub="extract">
-          <span>⚡ Active Page Extractor</span>
+          <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Active Page Extractor</span>
         </button>
         <button type="button" id="sub-tab-btn-paste" class="delivery-sub-tab" role="tab" aria-selected="false" aria-controls="view-paste" data-sub="paste">
-          <span>📋 Paste Courier Text</span>
+          <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Paste Courier Text</span>
         </button>
       </div>
 
@@ -109,7 +109,7 @@
             <span id="current-url" class="truncate-url">Detecting active page...</span>
           </div>
           <button id="btn-extract-tab" class="btn-primary-large">
-            <span>⚡ Extract Deliveries from This Page</span>
+            <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Extract Deliveries from This Page</span>
           </button>
         </div>
       </div>
@@ -162,16 +162,16 @@
 
         <!-- Activity / Dispatch Status Filter Bar -->
         <div id="activity-filter-bar" class="activity-filter-bar hidden">
-          <div class="activity-filter-label">⚡ Activity Filter:</div>
+          <div class="activity-filter-label"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Activity Filter:</div>
           <div class="activity-filter-buttons">
             <button type="button" class="activity-filter-btn active" data-filter="all">
               <span>All (<span id="filter-count-all">0</span>)</span>
             </button>
             <button type="button" class="activity-filter-btn btn-filter-unsent" data-filter="unsent" title="Filter orders needing Pathao dispatch">
-              <span>⚡ Unsent / Send with Pathao (<span id="filter-count-unsent">0</span>)</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Unsent / Send with Pathao (<span id="filter-count-unsent">0</span>)</span>
             </button>
             <button type="button" class="activity-filter-btn btn-filter-dispatched" data-filter="dispatched" title="Filter already dispatched orders">
-              <span>🚚 Dispatched (<span id="filter-count-dispatched">0</span>)</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Dispatched (<span id="filter-count-dispatched">0</span>)</span>
             </button>
           </div>
         </div>
@@ -183,17 +183,17 @@
             id="search-input"
             class="search-box"
             aria-label="Search consignment, order, customer, phone, or store"
-            placeholder="🔍 Search consignment, order, customer, phone, store..."
+            placeholder="<svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Search consignment, order, customer, phone, store..."
           />
           <div class="export-buttons">
             <button id="btn-export-excel" class="btn-success" title="Download formatted Excel (.xlsx) spreadsheet">
-              <span>📥 Excel (.xlsx)</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Excel (.xlsx)</span>
             </button>
             <button id="btn-export-csv" class="btn-secondary" title="Download standard CSV file">
-              <span>📄 CSV</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>CSV</span>
             </button>
             <button id="btn-copy-table" class="btn-secondary" title="Copy entire table for Google Sheets/Excel">
-              <span>📋 Copy Table</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy Table</span>
             </button>
           </div>
         </div>
@@ -201,18 +201,18 @@
         <!-- Column-Wise Copy Toolbar -->
         <div class="col-copy-toolbar">
           <div class="col-copy-header">
-            <span class="col-copy-title">📋 Copy Column:</span>
+            <span class="col-copy-title"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy Column:</span>
             <span class="col-copy-hint">(Click chip to copy all items)</span>
           </div>
           <div class="col-copy-chips">
             <button type="button" class="btn-chip" data-col="Phone" title="Copy all customer phone numbers (1 per line)">📱 Phone</button>
             <button type="button" class="btn-chip" data-col="Consignment ID" title="Copy all Consignment IDs">🏷️ Consignment</button>
-            <button type="button" class="btn-chip" data-col="Order ID" title="Copy all Order IDs">📦 Order ID</button>
+            <button type="button" class="btn-chip" data-col="Order ID" title="Copy all Order IDs"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>Order ID</button>
             <button type="button" class="btn-chip" data-col="COD Amount" title="Copy all COD Amounts">💰 COD (৳)</button>
             <button type="button" class="btn-chip" data-col="Store" title="Copy all Store names">🏢 Store</button>
-            <button type="button" class="btn-chip" data-col="Recipient Name" title="Copy all Customer names">👤 Customer</button>
+            <button type="button" class="btn-chip" data-col="Recipient Name" title="Copy all Customer names"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Customer</button>
             <button type="button" class="btn-chip" data-col="Address" title="Copy all Delivery addresses">📍 Address</button>
-            <button type="button" class="btn-chip" data-col="Delivery Status" title="Copy all Delivery statuses">🚚 Status</button>
+            <button type="button" class="btn-chip" data-col="Delivery Status" title="Copy all Delivery statuses"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Status</button>
             <button type="button" class="btn-chip" data-col="Charge" title="Copy all Delivery charges">💳 Charge</button>
             <div class="col-copy-select-wrapper">
               <select id="select-copy-column" class="select-chip" aria-label="Copy additional column to clipboard" title="Copy any other column">
@@ -268,7 +268,7 @@
           <div class="empty-step-divider">→</div>
           <div class="empty-step">
             <span class="empty-step-num">2</span>
-            <span>Click <strong>⚡ Extract Deliveries</strong></span>
+            <span>Click <strong><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Extract Deliveries</strong></span>
           </div>
           <div class="empty-step-divider">→</div>
           <div class="empty-step">
@@ -291,10 +291,12 @@
               <span class="quick-check-icon">🛡️</span>
               <div>
                 <span class="quick-check-title">Customer Courier Rating &amp; Fraud Check</span>
-                <span class="quick-check-sub">Real-Time Pathao &amp; Steadfast Delivery Ratios</span>
+                <span class="quick-check-sub">Real-Time Pathao Delivery Ratio &amp; Return Risk</span>
               </div>
             </div>
-            <span class="quick-check-badge">Multi-Courier Live</span>
+            <button type="button" id="btn-force-sync-pathao" class="quick-check-badge" style="cursor:pointer;border:1px solid #86efac;" title="Force-sync Pathao token and refresh ratios on open WooCommerce tabs" aria-label="Sync Pathao token">
+              <svg class="deen-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Sync Pathao
+            </button>
           </div>
 
           <div class="quick-check-input-row">
@@ -303,7 +305,7 @@
               <input type="tel" id="input-quick-phone" aria-label="Customer Bangladesh phone number" placeholder="Enter BD Phone (e.g. 01712345678 or +88017...)" autocomplete="off" />
             </div>
             <button id="btn-quick-check" class="btn-primary btn-quick-check-btn">
-              <span>⚡ Check Rating</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Check Rating</span>
             </button>
           </div>
 
@@ -344,10 +346,10 @@
 
           <div class="sync-card-actions">
             <button id="btn-open-pathao-form" class="btn-primary-large btn-sync-dispatch">
-              <span>🚀 Open in Pathao Create</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>Open in Pathao Create</span>
             </button>
             <button id="btn-clear-pathao-sync" class="btn-secondary btn-sync-clear" title="Clear and remove saved phone number">
-              <span>🗑️ Clear</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>Clear</span>
             </button>
           </div>
         </div>
@@ -357,7 +359,7 @@
           <div class="instruction-title">💡 Check Ratings Anywhere in Chrome:</div>
           <div class="step-item">
             <span class="step-num">1</span>
-            <span><strong>Highlight Any Number:</strong> On WhatsApp Web, Facebook, or any CRM, select a phone number to see the floating <strong>🛡️ Courier Check</strong> pill!</span>
+            <span><strong>Highlight Any Number:</strong> On WhatsApp Web, Facebook, or any CRM, select a phone number to see the floating <strong><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Courier Check</strong> pill!</span>
           </div>
           <div class="step-item">
             <span class="step-num">2</span>
@@ -365,7 +367,7 @@
           </div>
           <div class="step-item">
             <span class="step-num">3</span>
-            <span><strong>Instant Dispatch:</strong> Click <strong>🚀 Open in Pathao</strong> to auto-fill recipient details and consignments in 1 click!</span>
+            <span><strong>Instant Dispatch:</strong> Click <strong><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>Open in Pathao</strong> to auto-fill recipient details and consignments in 1 click!</span>
           </div>
         </div>
       </div>
@@ -396,7 +398,7 @@
               <div class="wp-profile-main">
                 <div class="wp-profile-title-row">
                   <span class="wp-profile-name" id="wp-profile-name">Admin</span>
-                  <span class="wp-role-badge" id="wp-profile-role">🛡️ Administrator</span>
+                  <span class="wp-role-badge" id="wp-profile-role"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Administrator</span>
                 </div>
                 <div class="wp-profile-meta-row">
                   <span class="wp-profile-site" id="wp-profile-site">deencommerce.com</span>
@@ -409,7 +411,7 @@
               <span class="wp-profile-time" id="wp-profile-time">Active Session</span>
               <div class="wp-profile-btns">
                 <button type="button" id="btn-recheck-wp" class="btn-subtle" title="Re-sync permissions and credentials from WordPress">
-                  <span>🔄 Re-sync</span>
+                  <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Re-sync</span>
                 </button>
                 <button type="button" id="btn-disconnect-profile" class="btn-subtle-danger" title="Disconnect this WordPress session">
                   <span>Disconnect</span>
@@ -425,7 +427,7 @@
           <!-- Mode Switcher: 1-Click Session Sync vs Direct WP Login -->
           <div class="wp-mode-tabs" role="tablist" aria-label="WordPress Connection Method">
             <button type="button" id="wp-tab-btn-session" class="wp-mode-tab active" role="tab" aria-selected="true" aria-controls="wp-mode-session-panel" data-wp-mode="session">
-              <span>⚡ 1-Click Active Session (Recommended)</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>1-Click Active Session (Recommended)</span>
             </button>
             <button type="button" id="wp-tab-btn-login" class="wp-mode-tab" role="tab" aria-selected="false" aria-controls="wp-mode-login-panel" data-wp-mode="login">
               <span>🔐 Login with Credentials</span>
@@ -445,10 +447,10 @@
             </div>
             <div class="wp-actions-row">
               <button id="btn-sync-from-wp" class="btn-primary btn-wp-sync">
-                <span>⚡ Auto-Sync API Keys from WordPress</span>
+                <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Auto-Sync API Keys from WordPress</span>
               </button>
               <button id="btn-open-wp-login" class="btn-secondary btn-wp-login" title="Open WordPress Login in new tab">
-                <span>🔗 Open WP Admin</span>
+                <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>Open WP Admin</span>
               </button>
               <button id="btn-disconnect-wp" class="btn-text btn-wp-disconnect hidden" title="Disconnect WordPress sync">
                 <span>Disconnect</span>
@@ -481,7 +483,7 @@
         <!-- Advanced Manual API Keys & .env Toggle -->
         <div class="manual-cred-toggle-bar">
           <button id="btn-toggle-manual-cred" class="btn-toggle-manual" type="button" aria-expanded="false" aria-controls="manual-cred-container">
-            <span>⚙️ Advanced: Manual API Keys &amp; .env Override</span>
+            <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Advanced: Manual API Keys &amp; .env Override</span>
             <span id="manual-toggle-arrow" class="toggle-arrow" aria-hidden="true">▾</span>
           </button>
         </div>
@@ -515,10 +517,10 @@
           </div>
           <div class="cred-actions-row">
             <button id="btn-load-env-file" class="btn-secondary btn-load-env" title="Read .env file directly from extension root directory">
-              <span>📄 Auto-Load from .env</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Auto-Load from .env</span>
             </button>
             <button id="btn-save-credentials" class="btn-primary btn-save-cred">
-              <span>💾 Save &amp; Apply</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save &amp; Apply</span>
             </button>
           </div>
           <div id="cred-feedback-msg" class="cred-feedback hidden"></div>
@@ -538,7 +540,7 @@
               <span class="qr-card-icon">💬</span>
               <div>
                 <span class="qr-card-title">Merchant Payment &amp; Delivery Settings</span>
-                <span class="qr-card-sub">Configure bKash, Nagad, and delivery charges for 1-click messages</span>
+                <span class="qr-card-sub">Configure bKash Payment (01952700500) and delivery charges for 1-click messages</span>
               </div>
             </div>
             <span class="qr-secure-badge">🔒 Synced</span>
@@ -558,27 +560,13 @@
           <div class="qr-form-grid qr-grid-split">
             <div class="qr-field">
               <label for="qr-bkash-number" class="qr-label">bKash Number</label>
-              <input type="tel" id="qr-bkash-number" placeholder="01XXXXXXXXX" class="qr-input qr-mono" />
+              <input type="tel" id="qr-bkash-number" placeholder="01952700500" class="qr-input qr-mono" />
             </div>
             <div class="qr-field">
               <label for="qr-bkash-type" class="qr-label">bKash Type</label>
               <select id="qr-bkash-type" class="qr-select">
+                <option value="Merchant" selected>Merchant (Payment)</option>
                 <option value="Personal">Personal (Send Money)</option>
-                <option value="Merchant">Merchant (Payment)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="qr-form-grid qr-grid-split">
-            <div class="qr-field">
-              <label for="qr-nagad-number" class="qr-label">Nagad Number (Optional)</label>
-              <input type="tel" id="qr-nagad-number" placeholder="01XXXXXXXXX" class="qr-input qr-mono" />
-            </div>
-            <div class="qr-field">
-              <label for="qr-nagad-type" class="qr-label">Nagad Type</label>
-              <select id="qr-nagad-type" class="qr-select">
-                <option value="Personal">Personal</option>
-                <option value="Merchant">Merchant</option>
               </select>
             </div>
           </div>
@@ -595,7 +583,7 @@
           </div>
 
           <button id="btn-save-qr-config" class="btn-primary qr-save-btn">
-            <span>💾 Save WhatsApp Settings</span>
+            <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save WhatsApp Settings</span>
           </button>
         </div>
 
@@ -628,7 +616,7 @@
           </div>
           <div class="qr-preview-footer">
             <button id="btn-copy-qr-preview" class="btn-secondary btn-copy-preview">
-              <span>📋 Copy Preview</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy Preview</span>
             </button>
           </div>
         </div>
@@ -641,7 +629,7 @@
     <div id="tab-webmcp" class="tab-content" role="tabpanel" aria-labelledby="nav-btn-webmcp">
       <div class="webmcp-panel">
         <div class="sync-banner webmcp-banner">
-          <div class="sync-badge webmcp-badge">🤖 W3C WebMCP Protocol Active</div>
+          <div class="sync-badge webmcp-badge"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="16" y1="16" x2="16.01" y2="16"/></svg>W3C WebMCP Protocol Active</div>
           <p class="sync-desc">
             Exposes structured <strong>Model Context Protocol (MCP)</strong> JavaScript tools directly to AI agents (Chrome Gemini Nano, Claude, or Assistant) across WooCommerce and Pathao.
           </p>
@@ -654,7 +642,7 @@
             <span id="webmcp-tool-count" class="webmcp-count-badge">11 Tools</span>
           </div>
           <select id="webmcp-tool-select" class="webmcp-select">
-            <option value="check_customer_courier_rating">check_customer_courier_rating (Pathao + Steadfast)</option>
+            <option value="check_customer_courier_rating">check_customer_courier_rating (Pathao)</option>
             <option value="normalize_bd_address">normalize_bd_address (Smart BD Normalizer)</option>
             <option value="build_full_address">build_full_address (Address + Zone + District)</option>
             <option value="calculate_delivery_fee">calculate_delivery_fee (৳50 Inside vs ৳90 Outside)</option>
@@ -682,7 +670,7 @@
           </div>
 
           <button id="btn-execute-webmcp-tool" class="btn-primary webmcp-exec-btn">
-            <span>⚡ Execute WebMCP Tool</span>
+            <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Execute WebMCP Tool</span>
           </button>
         </div>
 
@@ -716,7 +704,7 @@
               </select>
             </div>
             <button type="button" id="btn-save-tinyfish-key" class="btn-secondary tinyfish-save-btn" title="Save TinyFish API key locally" aria-label="Save TinyFish API key locally">
-              <span>💾 Save</span>
+              <span><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save</span>
             </button>
           </div>
 
@@ -727,7 +715,7 @@
                 <label for="tinyfish-target-url" class="webmcp-args-label">Target URL</label>
                 <button type="button" id="btn-tinyfish-use-tab" class="btn-text tinyfish-use-tab-btn" title="Fill with active tab URL">Use Active Tab</button>
               </div>
-              <input type="url" id="tinyfish-target-url" placeholder="https://steadfast.com.bd/..." autocomplete="off" />
+              <input type="url" id="tinyfish-target-url" placeholder="https://merchant.pathao.com/..." autocomplete="off" />
             </div>
 
             <div class="cred-field">

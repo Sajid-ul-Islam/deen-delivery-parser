@@ -1512,10 +1512,8 @@
    */
   const DEFAULT_QUICK_REPLY_CONFIG = {
     storeName: "DEEN Commerce",
-    bkashNumber: "01XXXXXXXXX",
-    bkashType: "Personal",
-    nagadNumber: "",
-    nagadType: "Personal",
+    bkashNumber: "01952700500",
+    bkashType: "Merchant",
     insideDhakaFee: 50,
     outsideDhakaFee: 90,
     freeShippingThreshold: 2500,
@@ -1873,6 +1871,16 @@
   function renderOrderReceiptCanvas(orderDetails, config) {
     if (typeof document === "undefined") return null;
     const details = normalizeCustomerAndOrderData(orderDetails);
+    if (orderDetails && orderDetails.stockIssueMode === true) {
+      details.stockIssueMode = true;
+      const origItems = Array.isArray(orderDetails.items) ? orderDetails.items : [];
+      if (Array.isArray(details.items)) {
+        details.items = details.items.map((it, idx) => Object.assign({}, it, {
+          isUnavailable: Boolean(origItems[idx] && origItems[idx].isUnavailable),
+          unavailableReason: (origItems[idx] && origItems[idx].unavailableReason) || "Stock Out"
+        }));
+      }
+    }
     const cfg = Object.assign({}, DEFAULT_QUICK_REPLY_CONFIG, config || {});
 
     const canvas = document.createElement("canvas");
@@ -2026,15 +2034,16 @@
     ctx.fillStyle = "#475569";
     ctx.fillText(`Order #${details.orderId || "N/A"}  •  Date: ${dateStr}`, textStartX, 56);
 
-    // Order Confirmation Badge (Right Side)
-    const badgeText = "ORDER CONFIRMATION";
+    // Order Confirmation / Stock Update Badge (Right Side)
+    const isStockIssue = details.stockIssueMode === true;
+    const badgeText = isStockIssue ? "STOCK UPDATE NOTICE" : "ORDER CONFIRMATION";
     ctx.font = "bold 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     const badgeWidth = (ctx.measureText ? ctx.measureText(badgeText).width : 120) + 16;
-    ctx.fillStyle = "#fff7ed";
+    ctx.fillStyle = isStockIssue ? "#fef2f2" : "#fff7ed";
     roundRect(ctx, width - 24 - badgeWidth, 22, badgeWidth, 24, 12, true, false);
-    ctx.strokeStyle = "#FF6000";
+    ctx.strokeStyle = isStockIssue ? "#dc2626" : "#FF6000";
     roundRect(ctx, width - 24 - badgeWidth, 22, badgeWidth, 24, 12, false, true);
-    ctx.fillStyle = "#c2410c";
+    ctx.fillStyle = isStockIssue ? "#b91c1c" : "#c2410c";
     ctx.fillText(badgeText, width - 24 - badgeWidth + 8, 38);
 
     // Header separator
@@ -2099,11 +2108,18 @@
 
     ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     ctx.fillStyle = "#475569";
+    const hasMultiQty = preparedItems.some(it => Number(it.qty || 1) >= 2);
     ctx.fillText("PRODUCT / ITEM", 36, curY + 18);
-    ctx.fillText("QTY", width - 240, curY + 18);
-    ctx.textAlign = "right";
-    ctx.fillText("UNIT PRICE", width - 130, curY + 18);
-    ctx.fillText("TOTAL", width - 36, curY + 18);
+    if (hasMultiQty) {
+      ctx.fillText("QTY", width - 240, curY + 18);
+      ctx.textAlign = "right";
+      ctx.fillText("UNIT PRICE", width - 130, curY + 18);
+      ctx.fillText("TOTAL", width - 36, curY + 18);
+    } else {
+      ctx.fillText("QTY", width - 160, curY + 18);
+      ctx.textAlign = "right";
+      ctx.fillText("PRICE", width - 36, curY + 18);
+    }
     ctx.textAlign = "left";
 
     curY += 44;
@@ -2112,9 +2128,16 @@
     preparedItems.forEach((item) => {
       let itName = item.itName;
       let subLine = item.subLine;
+      const itemUnavailable = isStockIssue && item.isUnavailable === true;
+      const itemReason = item.unavailableReason || "Stock Out";
+
+      if (itemUnavailable) {
+        ctx.fillStyle = "#fef2f2";
+        roundRect(ctx, 26, curY - 14, width - 52, subLine ? 38 : 30, 4, true, false);
+      }
 
       ctx.font = "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = itemUnavailable ? "#991b1b" : "#0f172a";
       if (ctx.measureText && ctx.measureText(itName).width > maxNameWidth) {
         while (ctx.measureText(itName + "...").width > maxNameWidth && itName.length > 5) {
           itName = itName.slice(0, -1);
@@ -2123,26 +2146,33 @@
       }
       ctx.fillText(itName, 36, curY);
 
-      if (subLine) {
+      const statusTag = isStockIssue
+        ? (itemUnavailable ? `✗ ${itemReason}` : "✓ Available")
+        : "";
+      const combinedSubLine = statusTag
+        ? (subLine ? `${subLine}  •  ${statusTag}` : statusTag)
+        : subLine;
+
+      if (combinedSubLine) {
+        let renderSub = combinedSubLine;
         ctx.font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-        ctx.fillStyle = "#c2410c"; // Highlight SKU & size/attribute in WCAG AA compliant DEEN orange
-        if (ctx.measureText && ctx.measureText(subLine).width > maxNameWidth) {
-          while (ctx.measureText(subLine + "...").width > maxNameWidth && subLine.length > 5) {
-            subLine = subLine.slice(0, -1);
+        ctx.fillStyle = isStockIssue ? (itemUnavailable ? "#b91c1c" : "#15803d") : "#c2410c";
+        if (ctx.measureText && ctx.measureText(renderSub).width > maxNameWidth) {
+          while (ctx.measureText(renderSub + "...").width > maxNameWidth && renderSub.length > 5) {
+            renderSub = renderSub.slice(0, -1);
           }
-          subLine += "...";
+          renderSub += "...";
         }
-        ctx.fillText(subLine, 36, curY + 15);
+        ctx.fillText(renderSub, 36, curY + 15);
       }
 
       // Qty
       ctx.fillStyle = "#475569";
       ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-      ctx.fillText(`x ${item.qty || 1}`, width - 235, curY);
+      ctx.fillText(`x ${item.qty || 1}`, hasMultiQty ? (width - 235) : (width - 155), curY);
 
       // Unit Price
       ctx.textAlign = "right";
-      ctx.fillStyle = "#475569";
       let uPrice = item.unitPrice || (item.total && item.qty ? Math.round(Number(item.total) / Number(item.qty)).toString() : item.total || "");
       if (!uPrice || uPrice === "-" || uPrice === "0") {
         if (item.total && Number(item.total) > 0) {
@@ -2153,25 +2183,34 @@
           uPrice = Math.round(Number(details.cod) / (item.qty || 1)).toString();
         }
       }
-      ctx.fillText(uPrice && uPrice !== "-" ? `৳${uPrice}` : "-", width - 130, curY);
 
-      // Line Total
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-      let lTotal = item.total;
-      if (!lTotal || lTotal === "-" || lTotal === "0") {
-        if (uPrice && Number(uPrice) > 0) {
-          lTotal = (Number(uPrice) * (item.qty || 1)).toString();
-        } else if (details.subtotal && Number(details.subtotal) > 0 && items.length === 1) {
-          lTotal = details.subtotal.toString();
-        } else if (details.cod && Number(details.cod) > 0 && items.length === 1) {
-          lTotal = details.cod.toString();
+      if (hasMultiQty) {
+        ctx.fillStyle = "#475569";
+        ctx.fillText(uPrice && uPrice !== "-" ? `৳${uPrice}` : "-", width - 130, curY);
+
+        // Line Total (only shown when any item has qty >= 2)
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        let lTotal = item.total;
+        if (!lTotal || lTotal === "-" || lTotal === "0") {
+          if (uPrice && Number(uPrice) > 0) {
+            lTotal = (Number(uPrice) * (item.qty || 1)).toString();
+          } else if (details.subtotal && Number(details.subtotal) > 0 && items.length === 1) {
+            lTotal = details.subtotal.toString();
+          } else if (details.cod && Number(details.cod) > 0 && items.length === 1) {
+            lTotal = details.cod.toString();
+          }
         }
+        ctx.fillText(lTotal && lTotal !== "-" ? `৳${lTotal}` : "-", width - 36, curY);
+      } else {
+        // Single-unit item: show clean single Price column without duplicate Total
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText(uPrice && uPrice !== "-" ? `৳${uPrice}` : "-", width - 36, curY);
       }
-      ctx.fillText(lTotal && lTotal !== "-" ? `৳${lTotal}` : "-", width - 36, curY);
       ctx.textAlign = "left";
 
-      curY += subLine ? 38 : 28;
+      curY += (subLine || isStockIssue) ? 38 : 28;
     });
 
     curY += 4;
@@ -2195,13 +2234,45 @@
     if (!isFree && subtotalVal && details.cod && Number(details.cod) === Number(subtotalVal) && Number(subtotalVal) > 0) {
       details.cod = (Number(subtotalVal) + feeCalc).toString();
     }
+    const receiptSubtotalNum = subtotalVal && Number(subtotalVal) > 0 ? Number(subtotalVal) : 0;
+    const overallTotal = (!isFree && receiptSubtotalNum > 0) ? (receiptSubtotalNum + feeCalc) : Number(details.cod || receiptSubtotalNum || 0);
     const subtotalText = subtotalVal && subtotalVal !== "0" ? `Subtotal: ৳${subtotalVal}` : "";
     const feeText = isFree ? "Delivery: Free (৳0)" : `Delivery (${isOutside ? "Outside Dhaka" : "Inside Dhaka"}): ৳${feeCalc}`;
+    const totalText = overallTotal > 0 ? `  •  Total: ৳${overallTotal}` : "";
     let advText = "";
     if (details.advancePaid && Number(details.advancePaid) > 0) {
-      advText = `  •  Advance: -৳${details.advancePaid} (${details.advanceMethod || "Paid"})`;
+      advText = `  •  Advance: -৳${details.advancePaid} (${details.advanceMethod || "bKash"})`;
     }
-    ctx.fillText(`${subtotalText}${subtotalText ? "  •  " : ""}${feeText}${advText}`, 36, curY + 10);
+    const prefixText = `${subtotalText}${subtotalText ? "  •  " : ""}${feeText}`;
+    if (overallTotal > 0 && typeof ctx.measureText === "function") {
+      // Visually highlight the overall Total in bold red with a subtle soft-red pill
+      const totalLabel = `Total: ৳${overallTotal}`;
+      const sep = "  •  ";
+      ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#475569";
+      const fullPrefix = `${prefixText}${sep}`;
+      ctx.fillText(fullPrefix, 36, curY + 10);
+      let curX = 36 + ctx.measureText(fullPrefix).width;
+
+      ctx.font = "bold 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      const totalW = ctx.measureText(totalLabel).width;
+      ctx.fillStyle = "#fef2f2";
+      roundRect(ctx, curX - 4, curY - 2, totalW + 8, 17, 4, true, false);
+      ctx.strokeStyle = "#fca5a5";
+      ctx.lineWidth = 1;
+      roundRect(ctx, curX - 4, curY - 2, totalW + 8, 17, 4, false, true);
+      ctx.fillStyle = "#b91c1c";
+      ctx.fillText(totalLabel, curX, curY + 10);
+      curX += totalW + 6;
+
+      if (advText) {
+        ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillStyle = "#475569";
+        ctx.fillText(advText, curX, curY + 10);
+      }
+    } else {
+      ctx.fillText(`${prefixText}${totalText}${advText}`, 36, curY + 10);
+    }
 
     curY += 20;
     // Divider before totals
@@ -2213,45 +2284,88 @@
 
     curY += 12;
 
-    // 4. Totals & COD Summary Card (Crisp Warm Tint with DEEN Orange Border)
+    // 4. Totals & COD Summary Card (Crisp Warm Tint with DEEN Orange Border, Crimson Advance Fee Notice, or Stock Update Summary)
     const totalsBoxHeight = 56;
-    ctx.fillStyle = "#fff7ed";
+    const isAskAdvance = !isStockIssue && details.requestAdvance === true;
+    const advFeeRequired = isOutside ? (Number(cfg.outsideDhakaFee) || 90) : (Number(cfg.insideDhakaFee) || 50);
+    const remainingCodAfterAdv = Math.max(0, overallTotal - advFeeRequired);
+
+    let stockAvailCount = 0;
+    let stockUnavailCount = 0;
+    let stockUpdatedCod = 0;
+    if (isStockIssue) {
+      let availSub = 0;
+      preparedItems.forEach(it => {
+        if (it.isUnavailable) {
+          stockUnavailCount++;
+        } else {
+          stockAvailCount++;
+          const lineAmt = Number(it.total || 0) || (Number(it.unitPrice || 0) * Number(it.qty || 1));
+          availSub += isNaN(lineAmt) ? 0 : lineAmt;
+        }
+      });
+      if (stockAvailCount > 0) {
+        const freeThreshold = Number(cfg.freeShippingThreshold) || 2500;
+        const stockFee = (details.forceFreeShipping === true || availSub >= freeThreshold) ? 0 : feeCalc;
+        stockUpdatedCod = Math.round(availSub + stockFee);
+      }
+    }
+
+    ctx.fillStyle = (isAskAdvance || isStockIssue) ? "#fef2f2" : "#fff7ed";
     roundRect(ctx, 24, curY, width - 48, totalsBoxHeight, 8, true, false);
-    ctx.strokeStyle = "#FF6000";
+    ctx.strokeStyle = (isAskAdvance || isStockIssue) ? "#dc2626" : "#FF6000";
     ctx.lineWidth = 1.5;
     roundRect(ctx, 24, curY, width - 48, totalsBoxHeight, 8, false, true);
     ctx.lineWidth = 1;
 
     ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#c2410c";
-    ctx.fillText("CASH ON DELIVERY (COD)", 40, curY + 22);
+    ctx.fillStyle = (isAskAdvance || isStockIssue) ? "#b91c1c" : "#c2410c";
+    ctx.fillText(
+      isStockIssue
+        ? (stockAvailCount > 0 ? "UPDATED COD (AVAILABLE ITEMS)" : "NO AVAILABLE ITEMS IN STOCK")
+        : (isAskAdvance ? "ADVANCE DELIVERY FEE REQUIRED" : "CASH ON DELIVERY (COD)"),
+      40,
+      curY + 22
+    );
 
     ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#475569";
+    ctx.fillStyle = (isAskAdvance || isStockIssue) ? "#7f1d1d" : "#475569";
     let codSubtitle = "Pay upon receiving your parcel";
-    if (details.advancePaid && Number(details.advancePaid) > 0) {
+    if (isStockIssue) {
+      codSubtitle = `${stockAvailCount} available • ${stockUnavailCount} unavailable • Choose alternative or confirm remaining`;
+    } else if (isAskAdvance) {
+      const payNum = (cfg.bkashNumber && cfg.bkashNumber !== "01XXXXXXXXX") ? cfg.bkashNumber : "01952700500";
+      codSubtitle = `bKash Payment: ${payNum} • Share TrxID/Screenshot • Remaining COD: ৳${remainingCodAfterAdv}`;
+    } else if (details.advancePaid && Number(details.advancePaid) > 0) {
       codSubtitle = `Advance ৳${details.advancePaid} paid via ${details.advanceMethod || "bKash"} • Pay remaining at delivery`;
     }
     ctx.fillText(codSubtitle, 40, curY + 42);
 
-    // Large COD Amount on Right
+    // Large Amount on Right
     ctx.textAlign = "right";
     ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#c2410c";
-    ctx.fillText(`৳${details.cod || "0"}`, width - 40, curY + 36);
+    ctx.fillStyle = (isAskAdvance || isStockIssue) ? "#b91c1c" : "#c2410c";
+    ctx.fillText(
+      isStockIssue
+        ? `৳${stockUpdatedCod}`
+        : (isAskAdvance ? `৳${advFeeRequired} Adv.` : `৳${details.cod || "0"}`),
+      width - 40,
+      curY + 36
+    );
     ctx.textAlign = "left";
 
     curY += totalsBoxHeight + 14;
 
     // 5. Call to Action / Bengali Confirmation Prompt
+    const ctaBoxHeight = isStockIssue ? 58 : 44;
     ctx.fillStyle = "#f8fafc";
-    roundRect(ctx, 24, curY, width - 48, 44, 6, true, false);
+    roundRect(ctx, 24, curY, width - 48, ctaBoxHeight, 6, true, false);
     ctx.strokeStyle = "#e2e8f0";
-    roundRect(ctx, 24, curY, width - 48, 44, 6, false, true);
+    roundRect(ctx, 24, curY, width - 48, ctaBoxHeight, 6, false, true);
 
     // Vector speech bubble icon in DEEN Orange
     const bubbleX = 38;
-    const bubbleY = curY + 9;
+    const bubbleY = curY + (isStockIssue ? 12 : 9);
     if (typeof ctx.save === "function") {
       ctx.save();
       ctx.fillStyle = "#FF6000";
@@ -2271,13 +2385,73 @@
       ctx.restore();
     }
 
-    ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#0f172a";
-    ctx.fillText("অর্ডারটি কনফার্ম করতে দয়া করে রিপ্লাই দিন: হ্যাঁ / কনফার্ম", bubbleX + 22, curY + 19);
+    if (isStockIssue) {
+      const unavailItems = preparedItems.filter(it => it.isUnavailable);
+      const unavailNames = unavailItems
+        .map(it => (it.itName || it.name || "পণ্য").trim())
+        .filter(Boolean);
+      const productLabel = unavailNames.length > 0 ? unavailNames.join(", ") : "প্রোডাক্ট";
+      const isPlural = unavailItems.length > 1;
+      const reasons = new Set(unavailItems.map(it => (it.unavailableReason || "Stock Out").toLowerCase()));
+      let reasonPhrase = isPlural
+        ? "গুলোর স্টক আমাদের কাছে নেই।"
+        : "টির স্টক আমাদের কাছে নেই।";
+      if (reasons.size === 1) {
+        if (reasons.has("quality issue")) {
+          reasonPhrase = isPlural
+            ? "গুলোতে কোয়ালিটি ইস্যু থাকার কারণে পাঠাতে পারছি না।"
+            : "টিতে কোয়ালিটি ইস্যু থাকার কারণে পাঠাতে পারছি না।";
+        } else if (reasons.has("size issue")) {
+          reasonPhrase = isPlural
+            ? "গুলোর সাইজটি এই মুহূর্তে আমাদের কাছে নেই।"
+            : "টির সাইজটি এই মুহূর্তে আমাদের কাছে নেই।";
+        }
+      } else if (reasons.size > 1) {
+        reasonPhrase = isPlural
+          ? "গুলো এই মুহূর্তে পাঠানো সম্ভব হচ্ছে না।"
+          : "টি এই মুহূর্তে পাঠানো সম্ভব হচ্ছে না।";
+      }
+      const line1 = `আন্তরিকভাবে দুঃখিত, স্যার। এই "${productLabel}" ${reasonPhrase}`;
+      const line2 = "অনুগ্রহ করে অন্য একটি প্রোডাক্ট পছন্দ করে অর্ডারটি কনফার্ম করুন অথবা আপনি চাইলে আমরা শুধুমাত্র বাকি পণ্যগুলো পাঠিয়ে দিতে পারি।";
+      const maxCtaW = width - (bubbleX + 22) - 34;
 
-    ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = "#475569";
-    ctx.fillText("DEEN Commerce  •  100% Authentic Products  •  deencommerce.com", bubbleX + 22, curY + 34);
+      const fitLine = (txt) => {
+        let out = txt;
+        if (ctx.measureText && ctx.measureText(out).width > maxCtaW) {
+          while (ctx.measureText(out + "...").width > maxCtaW && out.length > 10) {
+            out = out.slice(0, -1);
+          }
+          out += "...";
+        }
+        return out;
+      };
+
+      ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText(fitLine(line1), bubbleX + 22, curY + 19);
+
+      ctx.font = "10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#334155";
+      ctx.fillText(fitLine(line2), bubbleX + 22, curY + 35);
+
+      ctx.font = "10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#64748b";
+      ctx.fillText("DEEN Commerce  •  100% Authentic Products  •  deencommerce.com", bubbleX + 22, curY + 50);
+    } else {
+      ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText(
+        isAskAdvance
+          ? "বিকাশ পেমেন্ট অপশন থেকে পেমেন্ট করে TrxID বা স্ক্রিনশট শেয়ার করুন"
+          : "অর্ডারটি কনফার্ম করতে দয়া করে রিপ্লাই দিন: হ্যাঁ / কনফার্ম",
+        bubbleX + 22,
+        curY + 19
+      );
+
+      ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#475569";
+      ctx.fillText("DEEN Commerce  •  100% Authentic Products  •  deencommerce.com", bubbleX + 22, curY + 34);
+    }
 
     return canvas;
   }
@@ -2342,6 +2516,16 @@
     if (existing) existing.remove();
 
     const details = normalizeCustomerAndOrderData(orderDetails);
+    if (orderDetails && orderDetails.stockIssueMode === true) {
+      details.stockIssueMode = true;
+      const origItems = Array.isArray(orderDetails.items) ? orderDetails.items : [];
+      if (Array.isArray(details.items)) {
+        details.items = details.items.map((it, idx) => Object.assign({}, it, {
+          isUnavailable: Boolean(origItems[idx] && origItems[idx].isUnavailable),
+          unavailableReason: (origItems[idx] && origItems[idx].unavailableReason) || "Stock Out"
+        }));
+      }
+    }
     details.address = normalizeDisplayAddress(details.address, details.name);
     const items = Array.isArray(details.items) ? details.items : [];
 
@@ -2491,24 +2675,60 @@
           </div>
         </div>
 
+        <div id="deen-stock-issue-panel" style="display:none;margin:0 16px 10px 16px;padding:10px 12px;background:#fff7ed;border:1px solid #fdba74;border-radius:8px;">
+          <div style="font-size:11.5px;font-weight:700;color:#9a3412;margin-bottom:6px;">
+            Mark Unavailable Products &amp; Reason (generates Stock Update Notice PNG)
+          </div>
+          <div id="deen-stock-items-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
+            ${items.map((it, idx) => `
+              <div class="deen-stock-item-row" data-idx="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;flex:1;color:#0f172a;">
+                  <input type="checkbox" class="deen-stock-avail-cb" data-idx="${idx}" checked />
+                  <span>${escapeHTML(it.name || it.title || "Item")}</span>
+                </label>
+                <span class="deen-stock-status-tag" style="font-size:10.5px;font-weight:700;color:#15803d;">Available</span>
+                <select class="deen-stock-reason-sel" data-idx="${idx}" style="display:none;font-size:11px;padding:2px 6px;border:1px solid #fca5a5;border-radius:4px;color:#991b1b;background:#fef2f2;">
+                  <option value="Stock Out">Stock Out</option>
+                  <option value="Quality Issue">Quality Issue</option>
+                  <option value="Size Issue">Size Issue</option>
+                </select>
+              </div>
+            `).join("")}
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="deen-btn-footer" id="deen-btn-copy-stock-png" style="background:#b91c1c;color:#ffffff;border-color:#991b1b;">
+              <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy Stock Notice PNG
+            </button>
+            <button type="button" class="deen-btn-footer" id="deen-btn-dl-stock-png" title="Download Stock Notice PNG">
+              <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Download PNG
+            </button>
+            <button type="button" class="deen-btn-footer" id="deen-btn-fill-stock-wa" title="Populate WhatsApp message box with Stock Update apology &amp; updated COD">
+              <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Fill WhatsApp Text
+            </button>
+          </div>
+        </div>
+
         <div class="deen-order-modal-footer">
           <div class="deen-footer-left">
             <button type="button" class="deen-btn-footer deen-btn-copy-shot" id="deen-footer-btn-shot" title="Copy high-res screenshot to clipboard for WhatsApp (Ctrl+V)">
-              📸 Copy Screenshot
+              <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Copy Screenshot
             </button>
-            <button type="button" class="deen-btn-footer deen-btn-download-shot" id="deen-footer-btn-dl" title="Download receipt PNG">
-              📥 Download
+            <button type="button" class="deen-btn-footer deen-btn-copy-shot" id="deen-footer-btn-shot-advance" style="background:#b91c1c; color:#ffffff; border-color:#991b1b;" title="Copy receipt screenshot asking for advance delivery fee based on customer address (৳50 Dhaka District / ৳90 Outside)">
+              <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Shot + Advance (৳${isOutside ? (Number(config.outsideDhakaFee) || 90) : (Number(config.insideDhakaFee) || 50)})
             </button>
-            <button type="button" class="deen-btn-footer deen-btn-copy-txt" id="deen-footer-btn-copy" title="Copy text to clipboard">
-              📋 Copy Text
+            <button type="button" class="deen-btn-footer" id="deen-footer-btn-stock-shot" style="background:#b45309; color:#ffffff; border-color:#92400e;" title="Mark unavailable products (Stock Out / Quality / Size Issue) and copy Stock Update Notice screenshot">
+              <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Stock Issue
+            </button>
+            <button type="button" class="deen-btn-footer deen-btn-download-shot" id="deen-footer-btn-dl" title="Download receipt PNG" aria-label="Download receipt PNG" style="padding:6px 9px;">
+              <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:0;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </button>
+            <button type="button" class="deen-btn-footer deen-btn-copy-txt" id="deen-footer-btn-copy" title="Copy confirmation text" aria-label="Copy confirmation text" style="padding:6px 9px;">
+              <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:0;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
           </div>
           <div class="deen-footer-right">
-            <button type="button" class="deen-btn-footer deen-btn-sf-cta" id="deen-footer-btn-steadfast" style="background:#0369a1; color:#ffffff; margin-right:8px; border-color:#0369a1;" title="Book order directly into Steadfast Courier network via 1-click API">
-              🚀 Send with Steadfast
-            </button>
             <button type="button" class="deen-btn-footer deen-btn-wa-cta" id="deen-footer-btn-send" title="Copy text and open WhatsApp chat">
-              💬 Ask Customer to Confirm (WhatsApp)
+              <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Ask Customer to Confirm (WhatsApp)
             </button>
           </div>
         </div>
@@ -2577,10 +2797,10 @@
         ratingBadge.style.backgroundColor = rating.riskLevel === "high" ? "#fee2e2" : (rating.riskLevel === "medium" ? "#fef3c7" : (rating.isNewCustomer ? "#eff6ff" : "#dcfce7"));
         ratingBadge.style.color = rating.riskLevel === "high" ? "#b91c1c" : (rating.riskLevel === "medium" ? "#b45309" : (rating.isNewCustomer ? "#0369a1" : "#15803d"));
 
-        // Automated High-Risk Alert & Advance Delivery Charge Gate
+        // Automated High-Risk Alert & Advance Delivery Charge Gate (Rule: < 67% success rate)
         const isHighRisk = rating.riskLevel === "high" ||
                            (rating.cancelledCount !== undefined && Number(rating.cancelledCount) >= 3) ||
-                           (rating.successRate !== undefined && Number(rating.successRate) < 65 && Number(rating.totalParcels || 0) >= 2);
+                           (rating.successRate !== undefined && Number(rating.successRate) < 67 && Number(rating.totalParcels || 0) > 0);
 
         if (isHighRisk) {
           if (ratingBox) {
@@ -2621,8 +2841,9 @@
             gateBanner = document.createElement("div");
             gateBanner.id = "deen-high-risk-gate-banner";
             gateBanner.className = "deen-high-risk-gate-banner";
+            const rateTxt = typeof rating.successRate === "number" ? `${rating.successRate}% success, ` : "";
             gateBanner.innerHTML = `
-              <span>🚨 <strong>High Return Risk (${rating.cancelledCount || 0} returns):</strong> Advance courier charge notice automatically pre-selected. Require advance payment to prevent return shipping losses.</span>
+              <span>🚨 <strong>Risky Customer (${rateTxt}${rating.cancelledCount || 0} returns — &lt;67%):</strong> Advance courier charge notice automatically pre-selected. Use <strong>Shot + Advance</strong> to request ৳${isOutside ? (Number(config.outsideDhakaFee) || 90) : (Number(config.insideDhakaFee) || 50)} advance.</span>
             `;
             ratingBox.parentNode.insertBefore(gateBanner, ratingBox.nextSibling);
           }
@@ -2695,9 +2916,9 @@
           if (typeof btn.setAttribute === "function") btn.setAttribute("aria-selected", "true");
           const tpl = btn.dataset.tpl;
           if (sendBtn) {
-            sendBtn.textContent = tpl === "high_risk_notice"
-              ? "⚠️ Send Advance Charge Notice (WhatsApp)"
-              : "💬 Ask Customer to Confirm (WhatsApp)";
+            sendBtn.innerHTML = tpl === "high_risk_notice"
+              ? `<svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Send Advance Charge Notice (WhatsApp)`
+              : `<svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Ask Customer to Confirm (WhatsApp)`;
           }
           if (genReply) {
             const newText = genReply(tpl, {
@@ -2750,7 +2971,7 @@
               sfBtn.style.borderColor = "#b91c1c";
               setTimeout(() => {
                 if (sfBtn) {
-                  sfBtn.textContent = "🚀 Send with Steadfast";
+                  sfBtn.innerHTML = `<svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Send with Steadfast`;
                   sfBtn.style.background = "#0369a1";
                   sfBtn.style.borderColor = "#0369a1";
                 }
@@ -2769,9 +2990,121 @@
           const canvas = renderOrderReceiptCanvas(details, config);
           copyCanvasScreenshotToClipboard(canvas, () => {
             shotBtn.disabled = false;
-            shotBtn.textContent = "📸 Copy Screenshot";
+            shotBtn.innerHTML = `<svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Copy Screenshot`;
           });
         });
+      }
+
+      const shotAdvanceBtn = modal.querySelector("#deen-footer-btn-shot-advance");
+      if (shotAdvanceBtn) {
+        const advFeeLabel = isOutside ? (Number(config.outsideDhakaFee) || 90) : (Number(config.insideDhakaFee) || 50);
+        shotAdvanceBtn.addEventListener("click", () => {
+          shotAdvanceBtn.disabled = true;
+          shotAdvanceBtn.textContent = "⏳ Generating...";
+          const advDetails = Object.assign({}, details, { requestAdvance: true });
+          const canvas = renderOrderReceiptCanvas(advDetails, config);
+          copyCanvasScreenshotToClipboard(canvas, () => {
+            shotAdvanceBtn.disabled = false;
+            shotAdvanceBtn.innerHTML = `<svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Shot + Advance (৳${advFeeLabel})`;
+            showWCToast(`🛡️ Screenshot with ৳${advFeeLabel} advance delivery fee copied!`);
+          });
+        });
+      }
+
+      // Stock Issue Availability Panel Toggle & PNG Copy/Download
+      const stockShotBtn = modal.querySelector("#deen-footer-btn-stock-shot");
+      const stockPanel = modal.querySelector("#deen-stock-issue-panel");
+      if (stockShotBtn && stockPanel) {
+        stockShotBtn.addEventListener("click", () => {
+          const isHidden = stockPanel.style.display === "none" || !stockPanel.style.display;
+          stockPanel.style.display = isHidden ? "block" : "none";
+        });
+
+        const buildStockDetails = () => {
+          const rows = Array.from(stockPanel.querySelectorAll(".deen-stock-item-row"));
+          const mappedItems = items.map((it, idx) => {
+            const row = rows[idx];
+            const cb = row && row.querySelector(".deen-stock-avail-cb");
+            const sel = row && row.querySelector(".deen-stock-reason-sel");
+            const isAvailable = cb ? cb.checked : true;
+            return Object.assign({}, it, {
+              isUnavailable: !isAvailable,
+              unavailableReason: (!isAvailable && sel && sel.value) ? sel.value : "Stock Out"
+            });
+          });
+          return Object.assign({}, details, { stockIssueMode: true, items: mappedItems });
+        };
+
+        stockPanel.querySelectorAll(".deen-stock-avail-cb").forEach(cb => {
+          cb.addEventListener("change", () => {
+            const row = cb.closest(".deen-stock-item-row");
+            if (!row) return;
+            const tag = row.querySelector(".deen-stock-status-tag");
+            const sel = row.querySelector(".deen-stock-reason-sel");
+            if (cb.checked) {
+              if (tag) { tag.textContent = "Available"; tag.style.color = "#15803d"; }
+              if (sel) sel.style.display = "none";
+              row.style.background = "#ffffff";
+            } else {
+              if (tag) { tag.textContent = "Unavailable"; tag.style.color = "#b91c1c"; }
+              if (sel) sel.style.display = "inline-block";
+              row.style.background = "#fef2f2";
+            }
+          });
+        });
+
+        const copyStockPngBtn = stockPanel.querySelector("#deen-btn-copy-stock-png");
+        if (copyStockPngBtn) {
+          copyStockPngBtn.addEventListener("click", () => {
+            copyStockPngBtn.disabled = true;
+            const origHtml = copyStockPngBtn.innerHTML;
+            copyStockPngBtn.textContent = "Generating...";
+            const stockCanvas = renderOrderReceiptCanvas(buildStockDetails(), config);
+            copyCanvasScreenshotToClipboard(stockCanvas, () => {
+              copyStockPngBtn.disabled = false;
+              copyStockPngBtn.innerHTML = origHtml;
+              showWCToast("Stock Update Notice PNG copied to clipboard!");
+            });
+          });
+        }
+
+        const dlStockPngBtn = stockPanel.querySelector("#deen-btn-dl-stock-png");
+        if (dlStockPngBtn) {
+          dlStockPngBtn.addEventListener("click", () => {
+            const stockCanvas = renderOrderReceiptCanvas(buildStockDetails(), config);
+            downloadCanvasScreenshot(stockCanvas, `Order_${details.orderId || "receipt"}_stock_update.png`);
+          });
+        }
+
+        const fillStockWaBtn = stockPanel.querySelector("#deen-btn-fill-stock-wa");
+        if (fillStockWaBtn && textarea) {
+          fillStockWaBtn.addEventListener("click", () => {
+            const sd = buildStockDetails();
+            const unavail = sd.items.filter(it => it.isUnavailable);
+            const avail = sd.items.filter(it => !it.isUnavailable);
+            const uNames = unavail.map(it => `"${(it.name || it.title || "পণ্য").trim()}"`).join(", ");
+            const isPlural = unavail.length > 1;
+            const reasons = new Set(unavail.map(it => (it.unavailableReason || "Stock Out").toLowerCase()));
+            let phrase = isPlural ? "গুলোর স্টক আমাদের কাছে নেই।" : "টির স্টক আমাদের কাছে নেই।";
+            if (reasons.size === 1 && reasons.has("quality issue")) {
+              phrase = isPlural ? "গুলোতে কোয়ালিটি ইস্যু থাকার কারণে পাঠাতে পারছি না।" : "টিতে কোয়ালিটি ইস্যু থাকার কারণে পাঠাতে পারছি না।";
+            } else if (reasons.size === 1 && reasons.has("size issue")) {
+              phrase = isPlural ? "গুলোর সাইজটি এই মুহূর্তে আমাদের কাছে নেই।" : "টির সাইজটি এই মুহূর্তে আমাদের কাছে নেই।";
+            }
+            const availSub = avail.reduce((sum, it) => sum + (Number(it.total || 0) || (Number(it.unitPrice || 0) * Number(it.qty || 1))), 0);
+            const fee = isOutside ? (Number(config.outsideDhakaFee) || 90) : (Number(config.insideDhakaFee) || 50);
+            const updatedCod = avail.length > 0 ? Math.round(availSub + (availSub >= (Number(config.freeShippingThreshold) || 2500) ? 0 : fee)) : 0;
+            const orderRef = details.orderId ? ` (অর্ডার #${details.orderId})` : "";
+            textarea.value = [
+              `আসসালামু আলাইকুম${details.name ? " " + details.name : ""}!`,
+              `আন্তরিকভাবে দুঃখিত, স্যার।${orderRef} এই ${uNames || "প্রোডাক্ট"} ${phrase}`,
+              `অনুগ্রহ করে অন্য একটি প্রোডাক্ট পছন্দ করে অর্ডারটি কনফার্ম করুন অথবা আপনি চাইলে আমরা শুধুমাত্র বাকি পণ্যগুলো পাঠিয়ে দিতে পারি।`,
+              avail.length > 0 ? `অবশিষ্ট পণ্যের আপডেটেড COD: ৳${updatedCod}` : ""
+            ].filter(Boolean).join("\n\n");
+            textarea.dataset.userEdited = "true";
+            showWCToast("WhatsApp message updated with Stock Update Notice!");
+          });
+        }
       }
 
       const dlBtn = modal.querySelector("#deen-footer-btn-dl");
@@ -2812,6 +3145,107 @@
                            previewModal.querySelector(".wc-order-preview__order-number") ||
                            /Order\s*#/i.test(previewModal.innerText || "");
     if (!isOrderPreview) return;
+
+    // Inject compact icon-only Copy buttons beside phone links inside Billing & Shipping details
+    const COPY_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+    const CHECK_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+    const createIconCopyButton = (valueToCopy, ariaLabel, className) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = className || "deen-inline-copy-btn";
+      if (typeof btn.setAttribute === "function") btn.setAttribute("aria-label", ariaLabel);
+      btn.title = `Copy ${valueToCopy}`;
+      btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;min-width:24px;min-height:24px;margin-left:6px;padding:0;border:1px solid #cbd5e1;border-radius:4px;background:#ffffff;color:#475569;cursor:pointer;vertical-align:middle;line-height:1;";
+      btn.innerHTML = COPY_ICON_SVG;
+
+      btn.addEventListener("click", (e) => {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+
+        const onCopied = () => {
+          btn.innerHTML = CHECK_ICON_SVG;
+          btn.style.borderColor = "#86efac";
+          btn.style.background = "#f0fdf4";
+          showWCToast(`Copied: ${valueToCopy}`);
+          setTimeout(() => {
+            btn.innerHTML = COPY_ICON_SVG;
+            btn.style.borderColor = "#cbd5e1";
+            btn.style.background = "#ffffff";
+          }, 1500);
+        };
+
+        if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(valueToCopy).then(onCopied).catch(() => {});
+        } else if (typeof document !== "undefined") {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = valueToCopy;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            onCopied();
+          } catch (err) {}
+        }
+      });
+
+      return btn;
+    };
+
+    const injectPhoneCopyButtons = () => {
+      if (typeof previewModal.querySelectorAll !== "function") return;
+      const telLinks = previewModal.querySelectorAll("a[href^='tel:']");
+      telLinks.forEach(link => {
+        if (!link || (link.dataset && link.dataset.deenCopyInjected === "true")) return;
+        const rawPhone = (link.textContent || link.getAttribute("href") || "").replace(/^tel:/i, "").trim();
+        const phoneToCopy = normalizeBDPhone(rawPhone) || rawPhone.replace(/\s+/g, "");
+        if (!phoneToCopy) return;
+        if (link.dataset) link.dataset.deenCopyInjected = "true";
+
+        const btn = createIconCopyButton(phoneToCopy, "Copy phone number", "deen-inline-phone-copy-btn");
+        if (link.parentNode && typeof link.parentNode.insertBefore === "function") {
+          link.parentNode.insertBefore(btn, link.nextSibling);
+        }
+      });
+    };
+
+    const injectSkuCopyButtons = () => {
+      if (typeof previewModal.querySelectorAll !== "function") return;
+      const skuEls = previewModal.querySelectorAll(
+        "table.wc-order-preview-table .wc-order-item-sku, .wc-order-preview-table [class*='sku'], .wc-order-item-sku"
+      );
+      skuEls.forEach(el => {
+        if (!el || (el.dataset && el.dataset.deenSkuCopyInjected === "true")) return;
+        const rawText = (el.textContent || "").trim();
+        const skuVal = rawText.replace(/^SKU\s*[:#-]?\s*/i, "").trim();
+        if (!skuVal || /^n\/?a$/i.test(skuVal)) return;
+        if (el.dataset) el.dataset.deenSkuCopyInjected = "true";
+
+        const btn = createIconCopyButton(skuVal, "Copy SKU", "deen-inline-sku-copy-btn");
+        if (typeof el.appendChild === "function") {
+          el.appendChild(btn);
+        }
+      });
+    };
+
+    const injectOrderIdCopyButton = () => {
+      if (typeof previewModal.querySelector !== "function") return;
+      const heading = previewModal.querySelector(".wc-order-preview__order-number, header.wc-backbone-modal-header h1, .wc-backbone-modal-header h1");
+      if (!heading || (heading.dataset && heading.dataset.deenOrderCopyInjected === "true")) return;
+      const match = (heading.textContent || "").match(/#?([0-9]{3,})/);
+      if (!match) return;
+      if (heading.dataset) heading.dataset.deenOrderCopyInjected = "true";
+      const btn = createIconCopyButton(match[1], "Copy order number", "deen-inline-order-copy-btn");
+      if (typeof heading.appendChild === "function") heading.appendChild(btn);
+    };
+
+    injectPhoneCopyButtons();
+    injectSkuCopyButtons();
+    injectOrderIdCopyButton();
 
     function renderBarStats(barEl, d) {
       const count = (d.items && d.items.length) || 0;
@@ -2881,10 +3315,10 @@
       </div>
       <div class="deen-preview-bar-actions">
         <button type="button" class="deen-preview-btn deen-btn-copy-shot" id="deen-modal-btn-copy-shot" title="Copy visual order receipt screenshot to clipboard (Ctrl+V in WhatsApp)">
-          📸 Copy Screenshot
+          <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Copy Screenshot
         </button>
         <button type="button" class="deen-preview-btn deen-btn-open-dialog" id="deen-modal-btn-open-dialog" title="View details, edit message & download options">
-          🔍 Details & Options
+          <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Details & Options
         </button>
       </div>
     `;
@@ -3962,6 +4396,24 @@
           });
         return true; // Keep channel open for async response
       }
+      if (request && request.action === "pathao_token_synced") {
+        // Clear local rating cache and immediately re-fetch ratios for all visible order rows
+        try { clearLocalRatingCache(); } catch (e) {}
+        const pills = Array.from(document.querySelectorAll(".deen-table-rating-pill[data-phone]"));
+        pills.forEach(pill => {
+          const phone = pill.getAttribute("data-phone");
+          if (phone) {
+            pill.className = "deen-table-rating-pill deen-rating-loading";
+            pill.textContent = "🛡️ Syncing...";
+            fetchCustomerRatingBackground(phone, (rating) => {
+              if (rating) updateTableRatingPill(pill, rating, phone);
+            }, true);
+          }
+        });
+        showWCToast(`🔄 Pathao synced! Refreshing ${pills.length} order rating${pills.length === 1 ? "" : "s"}...`);
+        sendResponse({ success: true, refreshed: pills.length });
+        return false;
+      }
       return true;
     });
   }
@@ -4075,7 +4527,7 @@
               riskColor: "#3b82f6",
               isNewCustomer: true
             };
-            if (resultData && resultData.success) {
+            if (resultData && resultData.success && resultData.pathaoStatus !== "token_missing" && !resultData.isTimeout) {
               setLocalRatingCache(cleanPhone, resultData);
             }
             callback(resultData);
@@ -5084,15 +5536,15 @@
       bulkHelper.id = "deen-ptc-bulk-helper";
       bulkHelper.className = "deen-ptc-bulk-helper";
       bulkHelper.innerHTML = `
-        <span class="deen-ptc-badge">⚡ DEEN Normalizer</span>
+        <span class="deen-ptc-badge"><svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>DEEN Normalizer</span>
         <button type="button" class="deen-ptc-btn deen-ptc-btn-clean" id="deen-ptc-btn-bulk-clean">
-          ✨ Normalize All Addresses
+          <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>Normalize All Addresses
         </button>
         <button type="button" class="deen-ptc-btn deen-ptc-btn-full" id="deen-ptc-btn-bulk-clean-names">
-          👤 Normalize All Names
+          <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Normalize All Names
         </button>
         <button type="button" class="deen-ptc-btn deen-ptc-btn-guess" id="deen-ptc-btn-bulk-copy-tsv" title="Copy all rows formatted for direct paste into Pathao Bulk Order (ItemType cell)">
-          📋 Copy for Pathao Bulk
+          <svg class="deen-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy for Pathao Bulk
         </button>
         <span class="deen-ptc-status-hint" id="deen-ptc-bulk-status" role="status" aria-live="polite"></span>
       `;
@@ -5441,7 +5893,51 @@
           // ItemType | StoreName | MerchantOrderId | RecipientName(*) | RecipientPhone(*) |
           // RecipientAddress(*) | RecipientCity(*) | RecipientZone(*) | RecipientArea |
           // AmountToCollect(*) | ItemQuantity | ItemWeight | ItemDesc | SpecialInstruction
-          const tsvLines = extractedRows.map(r => {
+          // ONLY split / suffix for Sylhet (" s"), Wari (" w"), and Cumilla (" c").
+          // Mirpur, Warehouse, Online, etc. stay together under the main order number (no suffix).
+          const getOutletSuffix = (outletName) => {
+            const low = String(outletName || "").trim().toLowerCase();
+            if (/cumilla|comilla/.test(low)) return " c";
+            if (/sylhet/.test(low)) return " s";
+            if (/wari/.test(low)) return " w";
+            return "";
+          };
+
+          const getOutletsForOrder = (orderId) => {
+            if (!orderId || typeof document === "undefined" || typeof document.querySelector !== "function") return [];
+            const id = String(orderId).replace(/^#/, "").trim();
+            if (!id) return [];
+            // Find matching WooCommerce Orders table row
+            const row = document.querySelector(`tr#order-${id}, tr#post-${id}, tr[data-order-id='${id}']`);
+            if (!row || typeof row.querySelector !== "function") return [];
+            const outletCell = row.querySelector("td.column-outlet, td[class*='outlet']");
+            if (!outletCell) return [];
+            const rawLines = (outletCell.innerText || outletCell.textContent || "")
+              .split(/\r?\n/)
+              .map(l => l.replace(/^[↳→>\s-]+/, "").trim())
+              .filter(l => l && !/^online$/i.test(l));
+            // Collapse non-split outlets (Mirpur, Warehouse, etc.) into a single main bucket,
+            // and keep only Cumilla, Sylhet, Wari as separate split rows.
+            const splitOutlets = [];
+            let hasMainBucket = false;
+            rawLines.forEach(name => {
+              const sfx = getOutletSuffix(name);
+              if (sfx) {
+                if (!splitOutlets.some(o => o.suffix === sfx)) {
+                  splitOutlets.push({ label: name, suffix: sfx });
+                }
+              } else {
+                hasMainBucket = true;
+              }
+            });
+            const result = [];
+            if (hasMainBucket) result.push({ label: "", suffix: "" });
+            splitOutlets.forEach(o => result.push(o));
+            return result;
+          };
+
+          const tsvLines = [];
+          extractedRows.forEach(r => {
             const rawItemType = sanitizeTsvCell(r.itemType).replace(/[\u25BC\u25BE▼]+/g, "").trim().toLowerCase();
             const itemType = (rawItemType === "parcel" || rawItemType === "exchange" || rawItemType === "document")
               ? rawItemType
@@ -5466,22 +5962,49 @@
             const itemDesc = sanitizeTsvCell(r.note);
             const specialInstruction = sanitizeTsvCell(r.specialInst);
 
-            return [
-              itemType,
-              sanitizeTsvCell(storeName),
-              cleanOrderId,
-              cleanName,
-              cleanPhone,
-              cleanAddr,
-              city,
-              zone,
-              area,
-              numericCod,
-              qty,
-              weight,
-              itemDesc,
-              specialInstruction
-            ].join("\t");
+            const outlets = getOutletsForOrder(cleanOrderId);
+            if (outlets.length >= 2) {
+              // Split multi-outlet orders into separate pastable rows (main + Sylhet/Wari/Cumilla)
+              outlets.forEach((outletObj, idx) => {
+                const splitOrderId = `${cleanOrderId}${outletObj.suffix}`;
+                const splitCod = idx === 0 ? numericCod : "0";
+                const splitNote = outletObj.label ? `${itemDesc}${itemDesc ? " " : ""}[${outletObj.label}]` : itemDesc;
+                tsvLines.push([
+                  itemType,
+                  sanitizeTsvCell(storeName),
+                  splitOrderId,
+                  cleanName,
+                  cleanPhone,
+                  cleanAddr,
+                  city,
+                  zone,
+                  area,
+                  splitCod,
+                  "1",
+                  weight,
+                  splitNote,
+                  specialInstruction
+                ].join("\t"));
+              });
+            } else {
+              const suffix = outlets.length === 1 ? outlets[0].suffix : "";
+              tsvLines.push([
+                itemType,
+                sanitizeTsvCell(storeName),
+                `${cleanOrderId}${suffix}`,
+                cleanName,
+                cleanPhone,
+                cleanAddr,
+                city,
+                zone,
+                area,
+                numericCod,
+                qty,
+                weight,
+                itemDesc,
+                specialInstruction
+              ].join("\t"));
+            }
           });
 
           const tsv = tsvLines.join("\n");
@@ -5509,7 +6032,16 @@
           }
 
           if (copied) {
-            setBulkStatus(`✅ Copied ${extractedRows.length} order${extractedRows.length > 1 ? "s" : ""}! Paste into ItemType cell on Pathao Bulk.`);
+            const missingWarnings = tsvLines.reduce((cnt, line) => {
+              const cols = line.split("\t");
+              const bad = !cols[4] || !cols[6] || !cols[7] || !cols[9] || cols[9] === "0";
+              return cnt + (bad ? 1 : 0);
+            }, 0);
+            if (missingWarnings > 0) {
+              setBulkStatus(`⚠️ Copied ${extractedRows.length} order${extractedRows.length > 1 ? "s" : ""} (${missingWarnings} missing City/Zone/Phone/COD — review red cells after paste).`);
+            } else {
+              setBulkStatus(`✅ Copied ${extractedRows.length} ready order${extractedRows.length > 1 ? "s" : ""}! Paste into ItemType cell on Pathao Bulk.`);
+            }
           } else {
             setBulkStatus("⚠️ Clipboard copy blocked — check browser permissions");
           }
@@ -5806,6 +6338,90 @@
   }
 
   // Initialize
+  /**
+   * Injects compact icon-only copy buttons beside every Phone (tel: link) and SKU
+   * across ALL WooCommerce admin pages (Single Order Edit, Order Preview, Orders/Products Lists).
+   */
+  function injectGlobalPhoneAndSkuCopyButtons(root) {
+    const scope = root || (typeof document !== "undefined" ? document : null);
+    if (!scope || typeof scope.querySelectorAll !== "function" || typeof document === "undefined") return;
+
+    const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+    const CHECK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+    const makeBtn = (valueToCopy, ariaLabel, className) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = className || "deen-inline-copy-btn";
+      if (typeof btn.setAttribute === "function") btn.setAttribute("aria-label", ariaLabel);
+      btn.title = `Copy ${valueToCopy}`;
+      btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-width:22px;min-height:22px;margin-left:5px;padding:0;border:1px solid #cbd5e1;border-radius:4px;background:#ffffff;color:#475569;cursor:pointer;vertical-align:middle;line-height:1;";
+      btn.innerHTML = COPY_SVG;
+
+      btn.addEventListener("click", (e) => {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+
+        const onCopied = () => {
+          btn.innerHTML = CHECK_SVG;
+          btn.style.borderColor = "#86efac";
+          btn.style.background = "#f0fdf4";
+          showWCToast(`Copied: ${valueToCopy}`);
+          setTimeout(() => {
+            btn.innerHTML = COPY_SVG;
+            btn.style.borderColor = "#cbd5e1";
+            btn.style.background = "#ffffff";
+          }, 1500);
+        };
+
+        if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(valueToCopy).then(onCopied).catch(() => {});
+        } else {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = valueToCopy;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            onCopied();
+          } catch (err) {}
+        }
+      });
+
+      return btn;
+    };
+
+    // 1. All Phone links (Billing Phone, Shipping Phone, Order Preview modal, Orders list)
+    scope.querySelectorAll("a[href^='tel:']").forEach(link => {
+      if (!link || (link.dataset && link.dataset.deenCopyInjected === "true")) return;
+      const rawPhone = (link.textContent || link.getAttribute("href") || "").replace(/^tel:/i, "").trim();
+      const phoneVal = normalizeBDPhone(rawPhone) || rawPhone.replace(/\s+/g, "");
+      if (!phoneVal) return;
+      if (link.dataset) link.dataset.deenCopyInjected = "true";
+      const btn = makeBtn(phoneVal, "Copy phone number", "deen-inline-phone-copy-btn");
+      if (link.parentNode && typeof link.parentNode.insertBefore === "function") {
+        link.parentNode.insertBefore(btn, link.nextSibling);
+      }
+    });
+
+    // 2. All SKU elements (Order Edit line items, Order Preview modal, Products list)
+    scope.querySelectorAll(".wc-order-item-sku, td.column-sku, td.sku, .product_sku").forEach(el => {
+      if (!el || (el.dataset && el.dataset.deenSkuCopyInjected === "true")) return;
+      const rawText = (el.textContent || "").trim();
+      const skuVal = rawText.replace(/^(?:SKU|Sku)\s*[:#-]?\s*/i, "").trim();
+      if (!skuVal || skuVal.length > 64 || /^(?:n\/?a|-|–)$/i.test(skuVal)) return;
+      if (el.dataset) el.dataset.deenSkuCopyInjected = "true";
+      const btn = makeBtn(skuVal, "Copy SKU", "deen-inline-sku-copy-btn");
+      if (typeof el.appendChild === "function") {
+        el.appendChild(btn);
+      }
+    });
+  }
+
   function init() {
     if (!isExtensionValid()) return;
 
@@ -5817,6 +6433,7 @@
       injectSingleOrderPageButton();
       initBulkDispatchBar();
       injectOrderPreviewModalActions();
+      injectGlobalPhoneAndSkuCopyButtons();
       initPathaoPluginAddressNormalizer();
       checkInPageUpdateNotice();
       initWordPressAdminAutoSync();
@@ -5843,6 +6460,7 @@
             injectTableActionButtons();
             injectSingleOrderPageButton();
             injectOrderPreviewModalActions();
+            injectGlobalPhoneAndSkuCopyButtons();
             initPathaoPluginAddressNormalizer();
           } catch (err) {
             if (!isExtensionValid() && observer) {

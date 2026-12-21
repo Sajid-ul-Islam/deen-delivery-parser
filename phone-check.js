@@ -89,10 +89,8 @@
 
   const DEFAULT_QUICK_REPLY_CONFIG = _parser.DEFAULT_QUICK_REPLY_CONFIG || {
     storeName: "DEEN Commerce",
-    bkashNumber: "01XXXXXXXXX",
-    bkashType: "Personal", // Personal | Merchant
-    nagadNumber: "",
-    nagadType: "Personal", // Personal | Merchant
+    bkashNumber: "01952700500",
+    bkashType: "Merchant", // Payment option (bKash only)
     insideDhakaFee: 50,
     outsideDhakaFee: 90,
     freeShippingThreshold: 2500, // Free shipping only when product subtotal > 2500
@@ -644,7 +642,7 @@
 
           ${(data.riskLevel === 'high' || (data.successRate !== undefined && Number(data.successRate) < 70)) ? `
             <div class="deen-modal-qr-alert">
-              <span>⚠️ <strong>High Return Risk (${data.successRate}%):</strong> Collect courier delivery charge in advance via bKash/Nagad before shipping!</span>
+              <span>⚠️ <strong>High Return Risk (${data.successRate}%):</strong> Request delivery charge in advance via bKash Payment (01952700500) &amp; ask for TrxID/Screenshot before shipping!</span>
             </div>
           ` : ''}
 

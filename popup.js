@@ -935,7 +935,7 @@ function initSyncTab() {
         ratingCardEl.innerHTML = `
           <div style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 12px; color: #94a3b8;">
             <span class="pulse-indicator"></span>
-            <span>Checking courier rating for <strong>${escapeHTML(phone)}</strong> in Pathao & Steadfast...</span>
+            <span>Checking courier rating for <strong>${escapeHTML(phone)}</strong> in Pathao...</span>
           </div>
         `;
       }
@@ -1009,15 +1009,11 @@ function initSyncTab() {
               </div>
             </div>
 
-            <!-- Courier status chips -->
+            <!-- Pathao status chip -->
             <div style="display: flex; gap: 6px; margin-bottom: 10px;">
               <div style="flex: 1; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 5px 8px; font-size: 11px; color: #cbd5e1;">
                 <span style="width: 7px; height: 7px; border-radius: 50%; background: ${data.pathaoStatus === 'live' ? '#10b981' : (data.pathaoStatus === 'clean_record' ? '#3b82f6' : (data.pathaoStatus === 'token_missing' ? '#f59e0b' : '#64748b'))};"></span>
                 <span>Pathao: <strong>${data.pathaoStats ? `${data.pathaoStats.delivered}/${data.pathaoStats.total}${data.ratingGrade ? ' • ' + data.ratingGrade : ''}` : (data.pathaoStatus === 'clean_record' ? '0 Orders' : (data.pathaoStatus === 'token_missing' ? 'Login Needed' : 'No Record'))}</strong></span>
-              </div>
-              <div style="flex: 1; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 5px 8px; font-size: 11px; color: #cbd5e1;">
-                <span style="width: 7px; height: 7px; border-radius: 50%; background: ${data.steadfastStatus === 'live' ? '#10b981' : '#64748b'};"></span>
-                <span>Steadfast: <strong>${data.steadfastStats ? `${data.steadfastStats.delivered}/${data.steadfastStats.total}` : 'No Record'}</strong></span>
               </div>
             </div>
 
@@ -1130,8 +1126,6 @@ function initQuickReplyTab() {
   const storeInput = document.getElementById("qr-store-name");
   const bkashInput = document.getElementById("qr-bkash-number");
   const bkashTypeSelect = document.getElementById("qr-bkash-type");
-  const nagadInput = document.getElementById("qr-nagad-number");
-  const nagadTypeSelect = document.getElementById("qr-nagad-type");
   const insideFeeInput = document.getElementById("qr-inside-fee");
   const outsideFeeInput = document.getElementById("qr-outside-fee");
   const freeThresholdInput = document.getElementById("qr-free-threshold");
@@ -1144,10 +1138,8 @@ function initQuickReplyTab() {
 
   const DEFAULT_CONFIG = {
     storeName: "DEEN Commerce",
-    bkashNumber: "01XXXXXXXXX",
-    bkashType: "Personal",
-    nagadNumber: "",
-    nagadType: "Personal",
+    bkashNumber: "01952700500",
+    bkashType: "Merchant",
     insideDhakaFee: 50,
     outsideDhakaFee: 90,
     freeShippingThreshold: 2500,
@@ -1156,10 +1148,8 @@ function initQuickReplyTab() {
 
   const getFormConfig = () => ({
     storeName: (storeInput && storeInput.value ? storeInput.value.trim() : "") || "DEEN Commerce",
-    bkashNumber: (bkashInput && bkashInput.value ? bkashInput.value.trim() : ""),
-    bkashType: (bkashTypeSelect && bkashTypeSelect.value) || "Personal",
-    nagadNumber: (nagadInput && nagadInput.value ? nagadInput.value.trim() : ""),
-    nagadType: (nagadTypeSelect && nagadTypeSelect.value) || "Personal",
+    bkashNumber: (bkashInput && bkashInput.value ? bkashInput.value.trim() : "") || "01952700500",
+    bkashType: (bkashTypeSelect && bkashTypeSelect.value) || "Merchant",
     insideDhakaFee: Number(insideFeeInput && insideFeeInput.value) || 50,
     outsideDhakaFee: Number(outsideFeeInput && outsideFeeInput.value) || 90,
     freeShippingThreshold: Number(freeThresholdInput && freeThresholdInput.value) || 2500,
@@ -1220,9 +1210,7 @@ function initQuickReplyTab() {
       const cfg = Object.assign({}, DEFAULT_CONFIG, (res && res.deen_quick_reply_config) || {});
       if (storeInput) storeInput.value = cfg.storeName || "";
       if (bkashInput) bkashInput.value = cfg.bkashNumber || "";
-      if (bkashTypeSelect) bkashTypeSelect.value = cfg.bkashType || "Personal";
-      if (nagadInput) nagadInput.value = cfg.nagadNumber || "";
-      if (nagadTypeSelect) nagadTypeSelect.value = cfg.nagadType || "Personal";
+      if (bkashTypeSelect) bkashTypeSelect.value = cfg.bkashType || "Merchant";
       if (insideFeeInput) insideFeeInput.value = cfg.insideDhakaFee || 50;
       if (outsideFeeInput) outsideFeeInput.value = cfg.outsideDhakaFee || 90;
       if (freeThresholdInput) freeThresholdInput.value = cfg.freeShippingThreshold || 2500;
@@ -1233,7 +1221,7 @@ function initQuickReplyTab() {
   }
 
   // 2. Event listeners for preview updating on typing
-  [storeInput, bkashInput, bkashTypeSelect, nagadInput, nagadTypeSelect, insideFeeInput, outsideFeeInput, freeThresholdInput].forEach(el => {
+  [storeInput, bkashInput, bkashTypeSelect, insideFeeInput, outsideFeeInput, freeThresholdInput].forEach(el => {
     if (el) {
       el.addEventListener("input", updatePreview);
       el.addEventListener("change", updatePreview);
@@ -2073,6 +2061,26 @@ function initUpdateChecker() {
   const btnGitPull = document.getElementById("btn-copy-git-pull");
   const btnReload = document.getElementById("btn-reload-update");
   const btnDismiss = document.getElementById("btn-dismiss-update");
+  const btnForceSyncPathao = document.getElementById("btn-force-sync-pathao");
+  if (btnForceSyncPathao && typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+    btnForceSyncPathao.addEventListener("click", () => {
+      const origHtml = btnForceSyncPathao.innerHTML;
+      btnForceSyncPathao.disabled = true;
+      btnForceSyncPathao.textContent = "Syncing...";
+      chrome.runtime.sendMessage({ action: "force_sync_pathao_token" }, (res) => {
+        btnForceSyncPathao.disabled = false;
+        if (res && res.success) {
+          btnForceSyncPathao.textContent = "Synced!";
+          showToast("Pathao token synced! Open WooCommerce tabs refreshed.", false);
+        } else {
+          btnForceSyncPathao.textContent = "Retry Sync";
+          showToast((res && res.error) || "Open merchant.pathao.com once while logged in.", true);
+        }
+        setTimeout(() => { btnForceSyncPathao.innerHTML = origHtml; }, 2200);
+      });
+    });
+  }
+
   const btnHeaderCheck = document.getElementById("btn-check-updates-header");
 
   let latestDownloadUrl = "https://github.com/Sajid-ul-Islam/deen-delivery-parser/archive/refs/heads/main.zip";

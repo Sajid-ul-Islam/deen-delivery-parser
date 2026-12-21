@@ -1427,3 +1427,15 @@ dialog.deen-order-modal-backdrop::backdrop {
     transform: translateY(0);
   }
 }
+
+/* Unified crisp vector SVG icon alignment */
+.deen-ico {
+  display: inline-block;
+  vertical-align: -2px;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+button > .deen-ico:only-child,
+a > .deen-ico:only-child {
+  margin-right: 0;
+}

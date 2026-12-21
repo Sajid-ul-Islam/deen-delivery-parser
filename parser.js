@@ -1911,19 +1911,45 @@ function lookupPathaoZone(queryText, preferredCity = null) {
 
   // Token / Substring matching for multi-word addresses (e.g. "Mithamain Sadar Heliped")
   const tokens = key.split(/\s+/).filter(t => t.length > 2);
-  for (let i = 0; i < tokens.length - 1; i++) {
-    const pair = `${tokens[i]} ${tokens[i + 1]}`;
-    if (preferredCity) {
-      const prefPair = `${cleanLookupKey(preferredCity)} ${pair}`;
+  const prefPrefix = preferredCity ? cleanLookupKey(preferredCity) : "";
+
+  // Pass 1: Strictly scope ALL pair & token matches to preferredCity first
+  // (prevents e.g. "Lalpur road, Fatullah, Narayanganj" matching "Lalpur UPO" in another district!)
+  if (prefPrefix) {
+    for (let i = 0; i < tokens.length - 1; i++) {
+      const prefPair = `${prefPrefix} ${tokens[i]} ${tokens[i + 1]}`;
       if (index.zones[prefPair]) return index.zones[prefPair];
     }
+    // Check specific non-"sadar" tokens first so "Mithamain Sadar Heliped" matches Mithamoin (994) instead of Kishoreganj Sadar (144)
+    for (const t of tokens) {
+      if (t === prefPrefix || t === "sadar") continue;
+      const prefToken = `${prefPrefix} ${t}`;
+      if (index.zones[prefToken]) return index.zones[prefToken];
+    }
+  }
+
+  // Pass 2: Global fallback — prefer non-"sadar" hits matching preferredCity BEFORE generic Sadar or cross-district hits
+  if (prefPrefix) {
+    for (let i = 0; i < tokens.length - 1; i++) {
+      const pair = `${tokens[i]} ${tokens[i + 1]}`;
+      const hit = index.zones[pair];
+      if (hit && cleanLookupKey(hit.c_name) === prefPrefix) return hit;
+    }
+    for (const t of tokens) {
+      if (t === "sadar") continue;
+      const hit = index.zones[t];
+      if (hit && cleanLookupKey(hit.c_name) === prefPrefix) return hit;
+    }
+    if (tokens.includes("sadar") && index.zones[`${prefPrefix} sadar`]) {
+      return index.zones[`${prefPrefix} sadar`];
+    }
+  }
+
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const pair = `${tokens[i]} ${tokens[i + 1]}`;
     if (index.zones[pair]) return index.zones[pair];
   }
   for (const t of tokens) {
-    if (preferredCity) {
-      const prefToken = `${cleanLookupKey(preferredCity)} ${t}`;
-      if (index.zones[prefToken]) return index.zones[prefToken];
-    }
     if (index.zones[t]) return index.zones[t];
   }
 
@@ -2352,6 +2378,12 @@ function normalizeAddressForPathao(rawAddress) {
   // 3. Remove accidental email addresses embedded in address
   addr = addr.replace(/[\w.+-]+@[\w-]+\.[\w.-]+\b/g, "").trim();
 
+  // 3b. Convert glued dots/separators between place words (e.g. "Pahartoli .Akborsha.Railway" -> "Pahartoli, Akborsha, Railway")
+  //     Runs AFTER email stripping and preserves short abbreviations (Rd., No., H., Sec., St.)
+  addr = addr
+    .replace(/([A-Za-z\u0980-\u09FF]{3,})\s*\.\s*(?=[A-Za-z\u0980-\u09FF])/g, "$1, ")
+    .replace(/\s+\.(?=[A-Za-z\u0980-\u09FF])/g, ", ");
+
   // 4. Standardize common abbreviations & labels in English (strict word boundaries \b)
   addr = addr.replace(/\b(?:House(?:\s*(?:no|num|number))?|Hse|Hous|Hs|H)[\s#.:/-]+([a-zA-Z0-9/-]+)\b/gi, "House $1");
   addr = addr.replace(/\b(?:Road(?:\s*(?:no|num|number))?|Rood|Rd|Ro|R)[\s#.:/-]+([a-zA-Z0-9/-]+)\b/gi, "Road $1");
@@ -2623,6 +2655,12 @@ function normalizeDisplayAddress(rawAddress, customerName) {
   // 3. Remove accidental email addresses embedded in address
   text = text.replace(/[\w.+-]+@[\w-]+\.[\w.-]+\b/g, "").trim();
 
+  // 3b. Convert glued dots/separators between place words (e.g. "Pahartoli .Akborsha.Railway" -> "Pahartoli, Akborsha, Railway")
+  //     Runs AFTER email stripping and preserves short abbreviations (Rd., No., H., Sec., St.)
+  text = text
+    .replace(/([A-Za-z\u0980-\u09FF]{3,})\s*\.\s*(?=[A-Za-z\u0980-\u09FF])/g, "$1, ")
+    .replace(/\s+\.(?=[A-Za-z\u0980-\u09FF])/g, ", ");
+
   // 4. Standardize common abbreviations & labels in English (strict word boundaries \b)
   text = text.replace(/\b(?:House(?:\s*(?:no|num|number))?|Hse|Hous|Hs|H)[\s#.:/-]+([a-zA-Z0-9/-]+)\b/gi, "House $1");
   text = text.replace(/\b(?:Road(?:\s*(?:no|num|number))?|Rood|Rd|Ro|R)[\s#.:/-]+([a-zA-Z0-9/-]+)\b/gi, "Road $1");
@@ -2749,6 +2787,22 @@ function normalizeDisplayAddress(rawAddress, customerName) {
     }
   }
 
+  // Strip false "Dhaka" / "Dhaka Division" segments when the address actually resolves to another district
+  // (e.g. "Natore, Singra, Dhaka" -> "Natore, Singra", "Fatullah, Narayanganj, Dhaka" -> "Fatullah, Narayanganj")
+  if (result.length > 1 && typeof parseBDAddress === "function") {
+    const joinedCheck = result.join(", ");
+    const parsedCheck = parseBDAddress(joinedCheck);
+    if (parsedCheck && parsedCheck.district && parsedCheck.district.toLowerCase() !== "dhaka") {
+      const cleanedNoFalseDhaka = result.filter(seg =>
+        !/^(?:dhaka(?:\s+(?:division|district|zilla|metro|city|sadar))?|ঢাকা(?:\s+(?:বিভাগ|জেলা|সিটি|সদর))?)$/i.test(seg.trim())
+      );
+      if (cleanedNoFalseDhaka.length > 0) {
+        result.length = 0;
+        cleanedNoFalseDhaka.forEach(s => result.push(s));
+      }
+    }
+  }
+
   let full = result.join(", ");
 
   // Title case English words (preserve Bengali)
@@ -2864,10 +2918,8 @@ function exportPathaoBatchCSV(orders, filename) {
  */
 const DEFAULT_QUICK_REPLY_CONFIG = {
   storeName: "DEEN Commerce",
-  bkashNumber: "01XXXXXXXXX",
-  bkashType: "Personal", // Personal | Merchant
-  nagadNumber: "",
-  nagadType: "Personal", // Personal | Merchant
+  bkashNumber: "01952700500",
+  bkashType: "Merchant", // Payment option (bKash only)
   insideDhakaFee: 50,
   outsideDhakaFee: 90,
   freeShippingThreshold: 2500, // Free shipping only when product subtotal > 2500
@@ -3761,9 +3813,13 @@ function normalizeCustomerAndOrderData(rawDetails) {
     cod = String(d.cod).trim();
   }
 
-  const isOutside = (district && !district.toLowerCase().includes("dhaka")) ||
+  const isDhakaDistrict = (district && district.toLowerCase() === "dhaka") ||
+                          (parsed && parsed.district && parsed.district.toLowerCase() === "dhaka");
+  const isOutside = !isDhakaDistrict && (
+                    (district && !district.toLowerCase().includes("dhaka")) ||
                     (parsed.cityType && parsed.cityType !== "Inside Dhaka") ||
-                    (address && !address.toLowerCase().includes("dhaka"));
+                    (address && !address.toLowerCase().includes("dhaka"))
+                  );
 
   const customCfg = d.config || d.pricingConfig || null;
   const insideFee = (customCfg && Number(customCfg.insideDhakaFee)) || Number(DEFAULT_QUICK_REPLY_CONFIG.insideDhakaFee) || 50;
@@ -3933,22 +3989,37 @@ function calculateDeliveryFee(params, config) {
   }
   if (parseBD) {
     const parsed = parseBD(addr);
-    if (parsed.cityType === "Inside Dhaka") {
+    // All Dhaka district (including Savar, Ashulia, Keraniganj, Dhamrai, Dohar, Nawabganj) = insideFee (৳50).
+    // Other districts in Dhaka division (Gazipur, Narayanganj, Manikganj, etc.) & outside BD = outsideFee (৳90).
+    if (parsed.cityType === "Inside Dhaka" || (parsed.district && parsed.district.toLowerCase() === "dhaka")) {
       return insideFee;
     }
     return outsideFee;
   }
 
-  // Fallback checks
-  const isSubDhaka = addr.includes("savar") || addr.includes("সাভার") ||
-                     addr.includes("gazipur") || addr.includes("গাজীপুর") ||
-                     addr.includes("narayanganj") || addr.includes("নারায়ণগঞ্জ") ||
-                     addr.includes("keraniganj") || addr.includes("কেরানীগঞ্জ");
+  // Fallback checks (only other Dhaka division districts are outsideFee; all Dhaka district is insideFee)
+  const isOtherDhakaDivision = addr.includes("gazipur") || addr.includes("গাজীপুর") ||
+                               addr.includes("narayanganj") || addr.includes("নারায়ণগঞ্জ") ||
+                               addr.includes("manikganj") || addr.includes("মানিকগঞ্জ") ||
+                               addr.includes("munshiganj") || addr.includes("মুন্সীগঞ্জ") ||
+                               addr.includes("narsingdi") || addr.includes("নরসিংদী") ||
+                               addr.includes("tangail") || addr.includes("টাঙ্গাইল") ||
+                               addr.includes("kishoreganj") || addr.includes("কিশোরগঞ্জ") ||
+                               addr.includes("faridpur") || addr.includes("ফরিদপুর") ||
+                               addr.includes("gopalganj") || addr.includes("গোপালগঞ্জ") ||
+                               addr.includes("madaripur") || addr.includes("মাদারীপুর") ||
+                               addr.includes("rajbari") || addr.includes("রাজবাড়ী") ||
+                               addr.includes("shariatpur") || addr.includes("শরীয়তপুর");
   const isDhaka = (addr.includes("dhaka") || addr.includes("ঢাকা") ||
                    addr.includes("uttara") || addr.includes("mirpur") ||
                    addr.includes("dhanmondi") || addr.includes("gulshan") ||
                    addr.includes("banani") || addr.includes("mohammadpur") ||
-                   addr.includes("motijheel") || addr.includes("badda")) && !isSubDhaka;
+                   addr.includes("motijheel") || addr.includes("badda") ||
+                   addr.includes("savar") || addr.includes("সাভার") ||
+                   addr.includes("keraniganj") || addr.includes("কেরানীগঞ্জ") ||
+                   addr.includes("dhamrai") || addr.includes("ধামরাই") ||
+                   addr.includes("dohar") || addr.includes("দোহার") ||
+                   addr.includes("nawabganj") || addr.includes("নবাবগঞ্জ")) && !isOtherDhakaDivision;
 
   if (isDhaka) {
     return insideFee;
@@ -3992,18 +4063,9 @@ function generateQuickReply(templateKey, params, customConfig) {
   const orderRef = orderNum ? ` (অর্ডার #${orderNum})` : "";
   const codVal = p.cod !== undefined && p.cod !== null && p.cod !== "" ? String(p.cod).trim() : "";
 
-  // Payment methods breakdown
-  let paymentLines = [];
-  if (cfg.bkashNumber) {
-    paymentLines.push(`• বিকাশ (${cfg.bkashType || "Personal"}): ${cfg.bkashNumber}`);
-  }
-  if (cfg.nagadNumber) {
-    paymentLines.push(`• নগদ (${cfg.nagadType || "Personal"}): ${cfg.nagadNumber}`);
-  }
-  if (paymentLines.length === 0) {
-    paymentLines.push(`• বিকাশ/নগদ: ${cfg.bkashNumber || "01XXXXXXXXX"}`);
-  }
-  const paymentBlock = paymentLines.join("\n");
+  // Payment method (bKash Payment only — Nagad removed per store policy)
+  const bkashNum = cfg.bkashNumber && cfg.bkashNumber !== "01XXXXXXXXX" ? cfg.bkashNumber : "01952700500";
+  const paymentBlock = `• বিকাশ (Payment অপশন): ${bkashNum}`;
 
   switch (templateKey) {
     case "order_details_confirm":
@@ -4022,11 +4084,11 @@ function generateQuickReply(templateKey, params, customConfig) {
       const phoneText = p.phone ? `\n📞 ফোন নম্বর: ${p.phone}` : "";
       let codText = codVal ? `\n💰 মোট প্রদেয় ক্যাশ-অন-ডেলিভারি (COD): ৳${codVal}` : "";
       if (p.advancePaid && Number(p.advancePaid) > 0) {
-        codText = `\n💰 অগ্রিম পরিশোধিত: ৳${p.advancePaid} (${p.advanceMethod || "বিকাশ/নগদ"})\n💵 ডেলিভারির সময় অবশিষ্ট প্রদেয় (COD): ৳${codVal}`;
+        codText = `\n💰 অগ্রিম পরিশোধিত: ৳${p.advancePaid} (${p.advanceMethod || "বিকাশ"})\n💵 ডেলিভারির সময় অবশিষ্ট প্রদেয় (COD): ৳${codVal}`;
       }
       let advText = "";
       if (fee > 0 && !p.advancePaid && (p.requestAdvance || p.isOutsideDhaka)) {
-        advText = `\n\nকুরিয়ার সার্ভিস শর্ত অনুযায়ী ডেলিভারি চার্জ ৳${fee} অগ্রিম প্রযোজ্য। বিকাশ (${cfg.bkashType || "Personal"}): ${cfg.bkashNumber || ""}`;
+        advText = `\n\nকুরিয়ার সার্ভিস শর্ত অনুযায়ী ডেলিভারি চার্জ ৳${fee} অগ্রিম প্রযোজ্য। বিকাশ Payment অপশন থেকে পেমেন্ট করুন: ${bkashNum} এবং TrxID বা পেমেন্ট স্ক্রিনশট শেয়ার করুন।`;
       }
 
       return `আসসালামু আলাইকুম${nameGreeting}!
@@ -4039,7 +4101,7 @@ ${store} থেকে আপনার অর্ডারটি${orderRef} কন
     case "confirm_order": {
       let codLine = codVal ? `\nমোট প্রদেয় ক্যাশ-অন-ডেলিভারি (COD): ৳${codVal}` : "";
       if (p.advancePaid && Number(p.advancePaid) > 0) {
-        const advMethodStr = p.advanceMethod || "বিকাশ/নগদ";
+        const advMethodStr = p.advanceMethod || "বিকাশ";
         const trxStr = p.advanceTrxId ? ` (TrxID: ${p.advanceTrxId})` : "";
         codLine = `\nঅগ্রিম পরিশোধিত: ৳${p.advancePaid} (${advMethodStr}${trxStr})\nডেলিভারির সময় অবশিষ্ট প্রদেয় (COD): ৳${codVal}`;
       }
@@ -4053,10 +4115,10 @@ ${store} থেকে আপনার অর্ডারটি${orderRef} সফ
       return `আসসালামু আলাইকুম${nameGreeting}!
 কুরিয়ার সার্ভিস পলিসি অনুযায়ী${orderRef} ক্যাশ-অন-ডেলিভারিতে পার্সেল পাঠানোর পূর্বে ডেলিভারি চার্জ ৳${fee} অগ্রিম প্রদান করা বাধ্যতামূলক।
 
-পেমেন্ট মাধ্যম:
+পেমেন্ট মাধ্যম (Payment অপশন থেকে পেমেন্ট করুন):
 ${paymentBlock}
 
-টাকা পাঠিয়ে অনুগ্রহ করে TrxID বা লাস্ট ২ ডিজিট মেসেজ করুন। অগ্রিম ডেলিভারি চার্জ প্রাপ্তির পর পার্সেল বুকিং কনফার্ম করা হবে। ধন্যবাদ! - ${store}`;
+পেমেন্ট সম্পন্ন করে অনুগ্রহ করে TrxID অথবা পেমেন্ট স্ক্রিনশট শেয়ার করুন। অগ্রিম ডেলিভারি চার্জ প্রাপ্তির পর পার্সেল বুকিং কনফার্ম করা হবে। ধন্যবাদ! - ${store}`;
     }
 
     case "tracking_info": {

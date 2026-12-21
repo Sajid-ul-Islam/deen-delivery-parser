@@ -28,7 +28,7 @@ assert(DEFAULT_QUICK_REPLY_CONFIG, "DEFAULT_QUICK_REPLY_CONFIG must exist");
 assert.strictEqual(DEFAULT_QUICK_REPLY_CONFIG.storeName, "DEEN Commerce");
 assert.strictEqual(DEFAULT_QUICK_REPLY_CONFIG.insideDhakaFee, 50, "Default inside Dhaka fee must be 50");
 assert.strictEqual(DEFAULT_QUICK_REPLY_CONFIG.outsideDhakaFee, 90, "Default outside Dhaka fee must be 90");
-assert.strictEqual(DEFAULT_QUICK_REPLY_CONFIG.bkashType, "Personal");
+assert.strictEqual(DEFAULT_QUICK_REPLY_CONFIG.bkashType, "Merchant");
 console.log("  ✅ Default configuration schema is valid with ৳50/৳90 standard courier fees.");
 
 // -----------------------------------------------------------------------------
@@ -59,7 +59,7 @@ const feeSubDhaka = calculateDeliveryFee({ address: "Sreepur, Gazipur" });
 assert.strictEqual(feeSubDhaka, 90, "Gazipur should be Outside/Sub Dhaka (৳90)");
 
 const feeSavar = calculateDeliveryFee({ address: "Hemayetpur, Savar, Dhaka" });
-assert.strictEqual(feeSavar, 90, "Savar should be Outside/Sub Dhaka (৳90)");
+assert.strictEqual(feeSavar, 50, "Savar (Dhaka District) should be ৳50");
 
 // Case 2e: Address based detection - Outside Dhaka Districts
 const feeChittagong = calculateDeliveryFee({ address: "GEC Circle, Chattogram" });
@@ -123,8 +123,8 @@ assert(msgAdvance.includes("AL-DEEN Lifestyle"), "Must include store name");
 assert(msgAdvance.includes("ORD-9421"), "Must reference order ID");
 assert(msgAdvance.includes("৳130"), "Must compute ৳130 for Chattogram address");
 assert(msgAdvance.includes("01888776655"), "Must include bKash number");
-assert(msgAdvance.includes("Merchant"), "Must display bKash account type");
-assert(msgAdvance.includes("01777665544"), "Must include Nagad number");
+assert(msgAdvance.includes("Payment"), "Must display bKash Payment option");
+assert(!msgAdvance.includes("নগদ"), "Must NOT include Nagad (bKash only)");
 assert(msgAdvance.includes("লাস্ট ২ ডিজিট বা ট্রানজেকশন আইডি"), "Must instruct for TrxID confirmation");
 
 // Template B: confirm_order
@@ -2657,7 +2657,7 @@ global.document.createElement = (tag) => {
 };
 
 wcIntegration.renderOrderReceiptCanvas(rawOrder19046);
-assert(drawnTexts29.includes("Subtotal: ৳1494  •  Delivery (Inside Dhaka): ৳50"), "Canvas must show Subtotal 1494 and Delivery 50 breakdown");
+assert(drawnTexts29.some(t => t.includes("Subtotal: ৳1494  •  Delivery (Inside Dhaka): ৳50")) && drawnTexts29.some(t => t.includes("Total: ৳1544")), "Canvas must show Subtotal 1494, Delivery 50, and highlighted Total 1544 breakdown");
 assert(drawnTexts29.includes("৳1544"), "Canvas COD total must display ৳1544 (1494 + 50)");
 
 // Test WhatsApp Quick Reply for Order #19046
@@ -2765,7 +2765,7 @@ global.document.createElement = (tag) => {
 };
 
 wcIntegration.renderOrderReceiptCanvas(freeOrderOverThreshold);
-assert(drawnTexts30.includes("Subtotal: ৳2988  •  Delivery: Free (৳0)"), "Canvas must show 'Delivery: Free (৳0)' for Free Shipping > 2500 TK");
+assert(drawnTexts30.some(t => t.includes("Subtotal: ৳2988  •  Delivery: Free (৳0)")) && drawnTexts30.some(t => t.includes("Total: ৳2988")), "Canvas must show 'Delivery: Free (৳0)' and highlighted Total 2988 for Free Shipping > 2500 TK");
 assert(drawnTexts30.includes("৳2988"), "Canvas COD total must display ৳2988 (NOT adding delivery charge)");
 
 console.log("  ✅ Free Shipping threshold policy verified: only orders > ৳2500 (or merchant manual override) receive Free Shipping!");
