@@ -221,77 +221,22 @@ function initActionHandlers() {
   if (btnConsOrderXlsx) {
     btnConsOrderXlsx.addEventListener("click", () => {
       if (!currentRecords.length) return;
-      const sorted = [...currentRecords].sort((a, b) => {
-        const oa = String(a["Order ID"] || "").trim();
-        const ob = String(b["Order ID"] || "").trim();
-        const isNumA = /^\d+$/.test(oa);
-        const isNumB = /^\d+$/.test(ob);
-        if (isNumA && isNumB) {
-          const na = Number(oa);
-          const nb = Number(ob);
-          if (na !== nb) return na - nb;
-        }
-        if (isNumA !== isNumB) return isNumA ? -1 : 1;
-        return oa.localeCompare(ob, undefined, { numeric: true, sensitivity: "base" });
-      });
-
-      const total = sorted.length;
-      const half = Math.ceil(total / 2);
-      const aoa = [
-        ["", "Consignment ID", "Order ID", "", "", "", ""]
-      ];
-      for (let i = 0; i < half; i++) {
-        const left = sorted[i];
-        const row = [
-          i + 1,
-          String(left["Consignment ID"] || "").trim(),
-          String(left["Order ID"] || "").trim(),
-          ""
-        ];
-        const rightIdx = i + half;
-        if (rightIdx < total) {
-          const right = sorted[rightIdx];
-          row.push(
-            rightIdx + 1,
-            String(right["Consignment ID"] || "").trim(),
-            String(right["Order ID"] || "").trim()
-          );
-        }
-        aoa.push(row);
-      }
-
+      const { bytes, total, duplicateOrderCount } = buildStyledConsOrderXlsxBytes(currentRecords);
       const todayStr = new Date().toISOString().split("T")[0];
       const fname = `consignment_orders_${todayStr}.xlsx`;
-      if (typeof XLSX !== "undefined" && XLSX.utils && typeof XLSX.writeFile === "function") {
-        const ws = XLSX.utils.aoa_to_sheet(aoa);
-        ws["!cols"] = [
-          { wch: 6 },
-          { wch: 18 },
-          { wch: 14 },
-          { wch: 4 },
-          { wch: 6 },
-          { wch: 18 },
-          { wch: 14 }
-        ];
-        ws["!autofilter"] = { ref: `B1:C${half + 1}` };
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Deliveries");
-        XLSX.writeFile(wb, fname);
-        showToast(`Exported ${total} sorted Consignment + Order IDs (.xlsx)!`);
-      } else {
-        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const csvLines = aoa.map(r => r.map(esc).join(","));
-        const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fname.replace(/\.xlsx$/, ".csv");
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast(`Exported ${total} sorted Consignment + Order IDs (.csv)!`);
-      }
+      const blob = new Blob([bytes], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      const dupNote = duplicateOrderCount > 0 ? ` (${duplicateOrderCount} duplicate Order ID${duplicateOrderCount > 1 ? "s" : ""} highlighted)` : "";
+      showToast(`Exported ${total} sorted Consignment + Order IDs (.xlsx)${dupNote}!`);
     });
   }
 
@@ -2326,12 +2271,300 @@ function initUpdateChecker() {
   }
 }
 
+/**
+ * Builds a styled 2-column side-by-side .xlsx workbook ("Deliveries" sheet)
+ * with thin borders, autofilter on B1:C{half+1}, numeric-first Order ID sorting,
+ * and distinct pastel row highlighting whenever duplicate Order IDs are found.
+ * @param {Array<Object>} records
+ * @returns {{ bytes: Uint8Array, total: number, duplicateOrderCount: number }}
+ */
+function buildStyledConsOrderXlsxBytes(records) {
+  const DUPLICATE_PALETTE = [
+    "FFE599", // Soft Yellow
+    "F9CB9C", // Soft Orange
+    "F4CCCC", // Soft Rose
+    "D9EAD3", // Soft Mint
+    "CFE2F3", // Soft Sky Blue
+    "D9D2E9", // Soft Lavender
+    "FCE5CD", // Warm Peach
+    "D0E0E3"  // Soft Teal
+  ];
+
+  const sorted = [...(records || [])].sort((a, b) => {
+    const oa = String(a["Order ID"] || "").trim();
+    const ob = String(b["Order ID"] || "").trim();
+    const isNumA = /^\d+$/.test(oa);
+    const isNumB = /^\d+$/.test(ob);
+    if (isNumA && isNumB) {
+      const na = Number(oa);
+      const nb = Number(ob);
+      if (na !== nb) return na - nb;
+    }
+    if (isNumA !== isNumB) return isNumA ? -1 : 1;
+    return oa.localeCompare(ob, undefined, { numeric: true, sensitivity: "base" });
+  });
+
+  // Count Order ID occurrences (case-insensitive, non-empty)
+  const counts = new Map();
+  for (const r of sorted) {
+    const key = String(r["Order ID"] || "").trim().toLowerCase();
+    if (!key) continue;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const dupStyleIndex = new Map();
+  let paletteIdx = 0;
+  for (const [key, count] of counts.entries()) {
+    if (count > 1) {
+      // CellXfs indices 3..(3 + palette.length - 1) correspond to duplicate fills
+      dupStyleIndex.set(key, 3 + (paletteIdx % DUPLICATE_PALETTE.length));
+      paletteIdx++;
+    }
+  }
+
+  const escXml = (s) => String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+
+  const total = sorted.length;
+  const half = Math.ceil(total / 2);
+
+  const cellNum = (ref, val, styleIdx) => `<c r="${ref}" s="${styleIdx}"><v>${val}</v></c>`;
+  const cellStr = (ref, val, styleIdx) => `<c r="${ref}" t="inlineStr" s="${styleIdx}"><is><t>${escXml(val)}</t></is></c>`;
+
+  const sheetRows = [];
+  // Row 1: Headers in B1, C1 (styled with bold + border)
+  sheetRows.push(`<row r="1">${cellStr("B1", "Consignment ID", 1)}${cellStr("C1", "Order ID", 1)}</row>`);
+
+  for (let i = 0; i < half; i++) {
+    const rNum = i + 2;
+    const left = sorted[i];
+    const leftCons = String(left["Consignment ID"] || "").trim();
+    const leftOrder = String(left["Order ID"] || "").trim();
+    const leftStyle = dupStyleIndex.get(leftOrder.toLowerCase()) || 2;
+
+    let cells =
+      cellNum(`A${rNum}`, i + 1, leftStyle) +
+      cellStr(`B${rNum}`, leftCons, leftStyle) +
+      cellStr(`C${rNum}`, leftOrder, leftStyle);
+
+    const rightIdx = i + half;
+    if (rightIdx < total) {
+      const right = sorted[rightIdx];
+      const rightCons = String(right["Consignment ID"] || "").trim();
+      const rightOrder = String(right["Order ID"] || "").trim();
+      const rightStyle = dupStyleIndex.get(rightOrder.toLowerCase()) || 2;
+
+      cells +=
+        cellNum(`E${rNum}`, rightIdx + 1, rightStyle) +
+        cellStr(`F${rNum}`, rightCons, rightStyle) +
+        cellStr(`G${rNum}`, rightOrder, rightStyle);
+    }
+
+    sheetRows.push(`<row r="${rNum}">${cells}</row>`);
+  }
+
+  const lastCol = total > 1 ? "G" : "C";
+  const lastRow = Math.max(1, half + 1);
+
+  const sheetXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<dimension ref="A1:${lastCol}${lastRow}"/>` +
+    `<sheetViews><sheetView workbookViewId="0"/></sheetViews>` +
+    `<sheetFormatPr defaultRowHeight="15"/>` +
+    `<cols>` +
+    `<col min="1" max="1" width="6" customWidth="1"/>` +
+    `<col min="2" max="2" width="18" customWidth="1"/>` +
+    `<col min="3" max="3" width="14" customWidth="1"/>` +
+    `<col min="4" max="4" width="4" customWidth="1"/>` +
+    `<col min="5" max="5" width="6" customWidth="1"/>` +
+    `<col min="6" max="6" width="18" customWidth="1"/>` +
+    `<col min="7" max="7" width="14" customWidth="1"/>` +
+    `</cols>` +
+    `<sheetData>${sheetRows.join("")}</sheetData>` +
+    `<autoFilter ref="B1:C${lastRow}"/>` +
+    `</worksheet>`;
+
+  const fillDefs = DUPLICATE_PALETTE.map(
+    (rgb) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`
+  ).join("");
+  const dupXfDefs = DUPLICATE_PALETTE.map(
+    (_, idx) => `<xf numFmtId="0" fontId="0" fillId="${2 + idx}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>`
+  ).join("");
+
+  const stylesXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<fonts count="2">` +
+    `<font><sz val="11"/><name val="Calibri"/></font>` +
+    `<font><b/><sz val="11"/><name val="Calibri"/></font>` +
+    `</fonts>` +
+    `<fills count="${2 + DUPLICATE_PALETTE.length}">` +
+    `<fill><patternFill patternType="none"/></fill>` +
+    `<fill><patternFill patternType="gray125"/></fill>` +
+    fillDefs +
+    `</fills>` +
+    `<borders count="2">` +
+    `<border><left/><right/><top/><bottom/><diagonal/></border>` +
+    `<border>` +
+    `<left style="thin"><color auto="1"/></left>` +
+    `<right style="thin"><color auto="1"/></right>` +
+    `<top style="thin"><color auto="1"/></top>` +
+    `<bottom style="thin"><color auto="1"/></bottom>` +
+    `<diagonal/>` +
+    `</border>` +
+    `</borders>` +
+    `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
+    `<cellXfs count="${3 + DUPLICATE_PALETTE.length}">` +
+    `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
+    `<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>` +
+    `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>` +
+    dupXfDefs +
+    `</cellXfs>` +
+    `</styleSheet>`;
+
+  const contentTypesXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+    `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+    `<Default Extension="xml" ContentType="application/xml"/>` +
+    `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+    `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+    `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+    `</Types>`;
+
+  const rootRelsXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+    `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+    `</Relationships>`;
+
+  const workbookXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    `<sheets><sheet name="Deliveries" sheetId="1" r:id="rId1"/></sheets>` +
+    `</workbook>`;
+
+  const workbookRelsXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+    `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>` +
+    `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+    `</Relationships>`;
+
+  const bytes = createZipStore([
+    { name: "[Content_Types].xml", content: contentTypesXml },
+    { name: "_rels/.rels", content: rootRelsXml },
+    { name: "xl/workbook.xml", content: workbookXml },
+    { name: "xl/_rels/workbook.xml.rels", content: workbookRelsXml },
+    { name: "xl/styles.xml", content: stylesXml },
+    { name: "xl/worksheets/sheet1.xml", content: sheetXml }
+  ]);
+
+  return { bytes, total, duplicateOrderCount: dupStyleIndex.size };
+}
+
+/**
+ * Minimal pure-JS ZIP archive builder (STORE method, zero dependencies).
+ * @param {Array<{ name: string, content: string }>} entries
+ * @returns {Uint8Array}
+ */
+function createZipStore(entries) {
+  const enc = new TextEncoder();
+  const crcTable = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    crcTable[n] = c >>> 0;
+  }
+  const crc32 = (buf) => {
+    let c = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+
+  const parts = [];
+  const central = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBytes = enc.encode(entry.name);
+    const dataBytes = enc.encode(entry.content);
+    const crc = crc32(dataBytes);
+
+    const lfh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lfh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true); // UTF-8
+    lv.setUint16(8, 0, true); // STORE
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, dataBytes.length, true);
+    lv.setUint32(22, dataBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    lfh.set(nameBytes, 30);
+
+    const cdf = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cdf.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true); // UTF-8
+    cv.setUint16(10, 0, true); // STORE
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, dataBytes.length, true);
+    cv.setUint32(24, dataBytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cdf.set(nameBytes, 46);
+
+    parts.push(lfh, dataBytes);
+    central.push(cdf);
+    offset += lfh.length + dataBytes.length;
+  }
+
+  let centralSize = 0;
+  for (const c of central) centralSize += c.length;
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  const out = new Uint8Array(offset + centralSize + eocd.length);
+  let pos = 0;
+  for (const p of parts) { out.set(p, pos); pos += p.length; }
+  for (const c of central) { out.set(c, pos); pos += c.length; }
+  out.set(eocd, pos);
+  return out;
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     initQuickReplyTab,
     initWebMCPTab,
     initCredentialsManager,
     initWordPressConnectManager,
-    initUpdateChecker
+    initUpdateChecker,
+    buildStyledConsOrderXlsxBytes
   };
 }
