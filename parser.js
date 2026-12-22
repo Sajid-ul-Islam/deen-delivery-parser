@@ -2993,6 +2993,9 @@ function normalizeCustomerName(rawName) {
   const edgePunct = /^[\s"'\u0060~*()[\]{}<>:;,\-_/|\\]+|[\s"'\u0060~*()[\]{}<>:;,\-_/|\\]+$/g;
   name = name.replace(edgePunct, "").trim();
 
+  // 6b. Always ensure a space after a period (e.g. "Md.Tanvir" -> "Md. Tanvir", "A.K.M.Karim" -> "A. K. M. Karim")
+  name = name.replace(/\.(?=[^\s.])/g, ". ").replace(/\s{2,}/g, " ").trim();
+
   // 7. Strip trailing district/division or common thana location suffix (e.g. " - Mirpur, Dhaka", " - Dhaka", ", Chittagong")
   const locationSuffixRegex = /[\s,/-]+(?:dhaka|dacca|chittagong|chattogram|sylhet|rajshahi|khulna|barishal|rangpur|mymensingh|cumilla|comilla|gazipur|narayanganj|jashore|jessore|bogura|bogra|faridpur|cox'?s\s*bazar|tangail|savar|mirpur|uttara|dhanmondi|gulshan|banani|mohammadpur|bhaluka|ঢাকা|চট্টগ্রাম|সিলেট|রাজশাহী|খুলনা|বরিশাল|রংপুর|ময়মনসিংহ|কুমিল্লা|গাজীপুর|নারায়ণগঞ্জ|যশোর|মিরপুর|উত্তরা)[\s,.-]*$/i;
   let prevName = "";
@@ -3004,6 +3007,9 @@ function normalizeCustomerName(rawName) {
   // 8. Clean excessive punctuation and spaces
   name = name.replace(/\s+/g, " ");
   name = name.replace(edgePunct, "").trim();
+
+  // 6b. Always ensure a space after a period (e.g. "Md.Tanvir" -> "Md. Tanvir", "A.K.M.Karim" -> "A. K. M. Karim")
+  name = name.replace(/\.(?=[^\s.])/g, ". ").replace(/\s{2,}/g, " ").trim();
 
   if (!name || isInvalidCustomerName(name)) return "";
 
