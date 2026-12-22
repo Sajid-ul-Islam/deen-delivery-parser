@@ -500,8 +500,70 @@ function renderTableRows(records) {
   const tbody = document.getElementById("table-body");
   tbody.innerHTML = "";
 
+  const normPhoneKey = (raw) => {
+    const s = String(raw || "").trim();
+    if (!s || s === "-") return "";
+    if (typeof normalizeBDPhone === "function") {
+      const p = normalizeBDPhone(s);
+      if (p) return p;
+    }
+    const d = s.replace(/\D/g, "");
+    return d.length >= 10 ? d.slice(-10) : d;
+  };
+
+  // Detect duplicate phone numbers across all rendered rows
+  const phoneCounts = {};
+  for (const r of records) {
+    const key = normPhoneKey(r["Phone"]);
+    if (key) phoneCounts[key] = (phoneCounts[key] || 0) + 1;
+  }
+  const dupPhones = Object.keys(phoneCounts).filter(k => phoneCounts[k] > 1);
+  const dupRowTotal = dupPhones.reduce((sum, k) => sum + phoneCounts[k], 0);
+
+  const tableWrapper = tbody.closest ? tbody.closest(".table-container, .table-wrapper, #table-section, section") : null;
+  let dupBanner = document.getElementById("popup-dup-phone-banner");
+  if (dupPhones.length > 0 && (tableWrapper || tbody.parentElement)) {
+    if (!dupBanner) {
+      dupBanner = document.createElement("div");
+      dupBanner.id = "popup-dup-phone-banner";
+      dupBanner.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px 0;padding:7px 11px;border-radius:7px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.55);color:#fbbf24;font-size:11.5px;font-weight:700;";
+      const anchor = (tableWrapper || tbody.parentElement);
+      anchor.parentNode.insertBefore(dupBanner, anchor);
+    }
+    const isFilteringDups = dupBanner.dataset.filtering === "true";
+    dupBanner.style.display = "flex";
+    dupBanner.innerHTML = `
+      <span>⚠ Duplicate Order Alert: ${dupPhones.length} phone number${dupPhones.length > 1 ? "s" : ""} appear multiple times (${dupRowTotal} orders)</span>
+      <button type="button" id="btn-toggle-dup-filter" style="padding:3px 9px;border-radius:5px;border:1px solid #f59e0b;background:${isFilteringDups ? "#f59e0b" : "rgba(245,158,11,0.2)"};color:${isFilteringDups ? "#0f172a" : "#fde68a"};font-size:10.5px;font-weight:700;cursor:pointer;">${isFilteringDups ? "Show All" : "Filter Duplicates"}</button>
+    `;
+    const filterBtn = dupBanner.querySelector("#btn-toggle-dup-filter");
+    if (filterBtn) {
+      filterBtn.addEventListener("click", () => {
+        const nextFilter = dupBanner.dataset.filtering !== "true";
+        dupBanner.dataset.filtering = nextFilter ? "true" : "false";
+        Array.from(tbody.querySelectorAll("tr")).forEach(row => {
+          row.style.display = (!nextFilter || row.dataset.isDupPhone === "true") ? "" : "none";
+        });
+        filterBtn.textContent = nextFilter ? "Show All" : "Filter Duplicates";
+        filterBtn.style.background = nextFilter ? "#f59e0b" : "rgba(245,158,11,0.2)";
+        filterBtn.style.color = nextFilter ? "#0f172a" : "#fde68a";
+      });
+    }
+  } else if (dupBanner) {
+    dupBanner.style.display = "none";
+    delete dupBanner.dataset.filtering;
+  }
+
   for (let r of records) {
     const tr = document.createElement("tr");
+    const pKey = normPhoneKey(r["Phone"]);
+    const dupCount = pKey ? (phoneCounts[pKey] || 0) : 0;
+    const isDup = dupCount > 1;
+    if (isDup) {
+      tr.dataset.isDupPhone = "true";
+      tr.style.background = "rgba(245, 158, 11, 0.12)";
+      tr.style.boxShadow = "inset 3px 0 0 #f59e0b";
+    }
 
     const cons = (r["Consignment ID"] || "").toString();
     const isUnsent = /Send with Pathao|Unsent/i.test(cons) || /Send with Pathao/i.test(r["Delivery Status"] || "");
@@ -551,7 +613,10 @@ function renderTableRows(records) {
       <td><strong>${escapeHTML(r["Order ID"] || "-")}</strong></td>
       <td title="${storeVal}">${storeVal}</td>
       <td title="${escapeHTML(r["Address"] || "")}"><strong>${escapeHTML(r["Recipient Name"] || "-")}</strong></td>
-      <td><code class="clickable-phone" style="cursor: pointer; text-decoration: underline dotted; color: #38bdf8;" title="⚡ Click to check customer rating in Pathao">${escapeHTML(r["Phone"] || "-")}</code></td>
+      <td>
+        <code class="clickable-phone" style="cursor: pointer; text-decoration: underline dotted; color: #38bdf8;" title="⚡ Click to check customer rating in Pathao">${escapeHTML(r["Phone"] || "-")}</code>
+        ${isDup ? `<span title="Duplicate phone appears ${dupCount} times in this table" style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fbbf24;font-size:10px;font-weight:700;">×${dupCount} Dup</span>` : ""}
+      </td>
       <td title="${escapeHTML(r["Address"] || "")}" class="cell-address">${escapeHTML(r["Address"] || "-")}</td>
       <td>
         ${delStatusBadge}
