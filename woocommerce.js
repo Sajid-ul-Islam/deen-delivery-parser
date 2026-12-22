@@ -2788,7 +2788,11 @@
         }
         if (rating.totalParcels > 0) {
           ratingText.innerHTML = `<strong>${rating.deliveredCount}/${rating.totalParcels} Delivered (${rating.successRate}%)</strong> • ${rating.cancelledCount} Returns on record`;
-        } else if (rating.isNewCustomer) {
+        } else if (rating.pathaoStatus === "token_missing") {
+      badgeClass = "rating-moderate";
+      badgeText = "🔄 Sync Pathao";
+      badgeTitle = "Pathao session inactive — click to force-sync Pathao token and refresh all order ratings.";
+    } else if (rating.isNewCustomer) {
           ratingText.textContent = "🆕 First-time customer. Clean history (0 returns).";
         } else {
           ratingText.textContent = rating.riskLabel || "Customer Ready";
@@ -3758,6 +3762,10 @@
       const rate = rating.successRate !== undefined ? rating.successRate : 75;
       badgeText = `⚠️ ${rate}% Moderate`;
       badgeTitle = `⚠️ Moderate Risk: ${rating.cancelledCount || 0} returned parcels (${rate}% delivery rate). Click to view details.`;
+    } else if (rating.pathaoStatus === "token_missing") {
+      badgeClass = "rating-moderate";
+      badgeText = "🔄 Sync Pathao";
+      badgeTitle = "Pathao session inactive — click to force-sync Pathao token and refresh all order ratings.";
     } else if (rating.isNewCustomer) {
       badgeClass = "rating-new";
       badgeText = `🆕 New Customer`;
@@ -3797,7 +3805,35 @@
       }
       triggerOrderConfirmModalForRow(row, phone);
     };
-    if (pill && pill.addEventListener) pill.addEventListener("click", openModal);
+    if (pill && pill.addEventListener) {
+      if (rating.pathaoStatus === "token_missing") {
+        pill.addEventListener("click", (e) => {
+          if (e) {
+            if (typeof e.preventDefault === "function") e.preventDefault();
+            if (typeof e.stopPropagation === "function") e.stopPropagation();
+          }
+          pill.textContent = "⏳ Syncing...";
+          if (isExtensionValid() && typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+            chrome.runtime.sendMessage({ action: "force_sync_pathao_token" }, (syncRes) => {
+              if (syncRes && syncRes.success) {
+                clearLocalRatingCache(phone);
+                fetchCustomerRatingBackground(phone, (fresh) => {
+                  if (fresh) {
+                    renderRatingCellUI(row, ratingCell, fresh, phone);
+                    checkAndRenderMultiActiveOrderAlert(row, ratingCell, phone);
+                  }
+                }, true);
+              } else {
+                pill.textContent = "🔄 Sync Pathao";
+                showWCToast((syncRes && syncRes.error) || "Open merchant.pathao.com once while logged in, then click Sync Pathao.");
+              }
+            });
+          }
+        });
+      } else {
+        pill.addEventListener("click", openModal);
+      }
+    }
     if (waBtn && waBtn.addEventListener) waBtn.addEventListener("click", openModal);
 
     const refBtn = ratingCell.querySelector(".deen-cell-refresh-btn");
@@ -4269,7 +4305,11 @@
               const rate = rating.successRate !== undefined ? rating.successRate : 75;
               ratingPill.innerHTML = `⚠️ ${rate}% Moderate`;
               ratingPill.title = `⚠️ Moderate Risk: ${rating.cancelledCount || 0} returned parcels (${rate}% delivery rate). Click to view details.`;
-            } else if (rating.isNewCustomer) {
+            } else if (rating.pathaoStatus === "token_missing") {
+      badgeClass = "rating-moderate";
+      badgeText = "🔄 Sync Pathao";
+      badgeTitle = "Pathao session inactive — click to force-sync Pathao token and refresh all order ratings.";
+    } else if (rating.isNewCustomer) {
               if (ratingPill.classList && ratingPill.classList.add) ratingPill.classList.add("rating-new");
               ratingPill.innerHTML = `🆕 New Customer`;
               ratingPill.title = `🆕 First time customer with 0 returns on record. Click to view details.`;
