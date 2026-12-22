@@ -3825,6 +3825,63 @@
   /**
    * Render rating cell UI for a verified phone number
    */
+  const _wcMultiOrderMemo = new Map();
+
+  function checkAndRenderMultiActiveOrderAlert(row, ratingCell, phone) {
+    if (!row || !ratingCell || !phone) return;
+    if (ratingCell.dataset && ratingCell.dataset.deenMultiOrderChecked === phone) return;
+    if (ratingCell.dataset) ratingCell.dataset.deenMultiOrderChecked = phone;
+
+    const renderAlertBadge = (activeOrders, searchUrl) => {
+      if (!activeOrders || activeOrders.length <= 1) return;
+      if (ratingCell.querySelector && ratingCell.querySelector(".deen-multi-order-alert")) return;
+      const box = (ratingCell.querySelector && ratingCell.querySelector(".deen-rating-cell-box")) || ratingCell;
+      const ids = activeOrders.slice(0, 3).map(o => `#${o.orderId}`).join(", ");
+      const more = activeOrders.length > 3 ? ` +${activeOrders.length - 3}` : "";
+      const statuses = [...new Set(activeOrders.map(o => o.status).filter(Boolean))].join("/");
+
+      const alertLink = document.createElement("a");
+      alertLink.className = "deen-multi-order-alert";
+      alertLink.href = searchUrl || `${typeof location !== "undefined" ? location.origin : ""}/wp-admin/admin.php?page=wc-orders&s=${encodeURIComponent(phone)}`;
+      alertLink.target = "_blank";
+      alertLink.rel = "noopener noreferrer";
+      alertLink.title = `Customer has ${activeOrders.length} active orders (${statuses || "Processing/On hold/Waiting"}). Click to view all orders for ${phone}.`;
+      alertLink.textContent = `⚠ ${activeOrders.length} Active Orders (${ids}${more})`;
+      alertLink.style.cssText = "display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 7px;border-radius:6px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-size:10.5px;font-weight:700;text-decoration:none;line-height:1.3;";
+      alertLink.addEventListener("click", (e) => { e.stopPropagation(); });
+      if (typeof box.appendChild === "function") box.appendChild(alertLink);
+      if (row.style) row.style.borderLeft = "4px solid #f59e0b";
+    };
+
+    const handleRes = (res) => {
+      if (!res || !res.success || !Array.isArray(res.orders)) return;
+      const activeOrders = res.orders.filter(o =>
+        !o.status || /processing|on[\s-]?hold|waiting|pending/i.test(o.status)
+      );
+      if (activeOrders.length > 1) {
+        const searchUrl = `${typeof location !== "undefined" ? location.origin : "https://deencommerce.com"}/wp-admin/admin.php?page=wc-orders&s=${encodeURIComponent(phone)}`;
+        renderAlertBadge(activeOrders, searchUrl);
+      }
+    };
+
+    if (_wcMultiOrderMemo.has(phone)) {
+      handleRes(_wcMultiOrderMemo.get(phone));
+      return;
+    }
+
+    if (isExtensionValid() && typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+      try {
+        chrome.runtime.sendMessage({ action: "check_wc_customer_orders", phone }, (res) => {
+          if (chrome.runtime && chrome.runtime.lastError) return;
+          if (res && res.success) {
+            _wcMultiOrderMemo.set(phone, res);
+            handleRes(res);
+          }
+        });
+      } catch (e) {}
+    }
+  }
+
   function renderRatingCellForPhone(row, ratingCell, phone, orderId) {
     if (!phone || !ratingCell) return;
     if (orderId) setOrderPhoneCache(orderId, phone);
@@ -3840,6 +3897,7 @@
     const cachedRating = getLocalRatingCache(phone);
     if (cachedRating) {
       renderRatingCellUI(row, ratingCell, cachedRating, phone);
+      checkAndRenderMultiActiveOrderAlert(row, ratingCell, phone);
       return;
     }
 
@@ -3854,6 +3912,7 @@
       if (!rating) return;
       setLocalRatingCache(phone, rating);
       renderRatingCellUI(row, ratingCell, rating, phone);
+      checkAndRenderMultiActiveOrderAlert(row, ratingCell, phone);
     });
   }
 

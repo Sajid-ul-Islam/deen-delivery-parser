@@ -189,6 +189,11 @@ if (typeof chrome !== "undefined" && chrome.runtime) {
           .then(res => sendResponse(res))
           .catch(err => sendResponse({ success: false, error: err ? err.message : String(err) }));
         return true;
+      } else if (request && request.action === "check_wc_customer_orders") {
+        handleWcCustomerOrderLookup(request.phone)
+          .then(res => sendResponse(res))
+          .catch(err => sendResponse({ success: false, orders: [], error: err ? err.message : String(err) }));
+        return true;
       } else if (request && request.action === "guess_address_online") {
         handleOnlineAddressGuess(request.query, sendResponse);
         return true; // Keep message channel open for async response
@@ -1892,6 +1897,114 @@ const RATING_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes cache
 const MAX_RATING_CACHE_ENTRIES = 500;
 
 /**
+ * Parse WooCommerce HPOS / Legacy Orders search HTML for matching customer order rows
+ */
+function parseWooCommerceOrderSearchHTML(html, siteOrigin) {
+  if (!html || typeof html !== "string") return [];
+  const origin = (siteOrigin || "https://deencommerce.com").replace(/\/+$/, "");
+  const orders = [];
+  const seenIds = new Set();
+
+  const rowRegex = /<tr\b[^>]*(?:id=["'](?:order|post)-(\d+)["'][^>]*>|class=["'][^"']*(?:type-shop_order|wc-orders)[^"']*["'][^>]*>)([\s\S]*?)<\/tr>/gi;
+  let m;
+  while ((m = rowRegex.exec(html)) !== null) {
+    const rowHtml = m[0];
+    let orderId = m[1] || "";
+    if (!orderId) {
+      const idLink = rowHtml.match(/(?:action=edit&amp;id=|action=edit&id=|post=)(\d{3,})/i) ||
+                     rowHtml.match(/class=["'][^"']*order-view[^"']*["'][^>]*>[\s\S]*?#(\d{3,})/i);
+      if (idLink) orderId = idLink[1];
+    }
+    if (!orderId || seenIds.has(orderId)) continue;
+    seenIds.add(orderId);
+
+    const statusMatch = rowHtml.match(/<mark[^>]*class=["'][^"']*order-status[^"']*["'][^>]*>([\s\S]*?)<\/mark>/i);
+    const status = statusMatch ? statusMatch[1].replace(/<[^>]+>/g, "").trim() : "";
+
+    const totalMatch = rowHtml.match(/<td[^>]*class=["'][^"']*column-order_total[^"']*["'][^>]*>([\s\S]*?)<\/td>/i);
+    const total = totalMatch ? totalMatch[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() : "";
+
+    const dateMatch = rowHtml.match(/<td[^>]*class=["'][^"']*column-order_date[^"']*["'][^>]*>([\s\S]*?)<\/td>/i);
+    const date = dateMatch ? dateMatch[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() : "";
+
+    orders.push({
+      orderId,
+      status,
+      total,
+      date,
+      url: `${origin}/wp-admin/admin.php?page=wc-orders&action=edit&id=${orderId}`
+    });
+    if (orders.length >= 10) break;
+  }
+
+  return orders;
+}
+
+const wcCustomerOrderCache = new Map();
+const WC_ORDER_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * Query authenticated WooCommerce Admin for any previous orders matching a customer's phone number
+ */
+async function handleWcCustomerOrderLookup(rawPhone) {
+  const digits = String(rawPhone || "").replace(/[^\d]/g, "");
+  const m = digits.match(/(?:00880|880|0)?(1[3-9]\d{8})$/);
+  const cleanPhone = m ? "0" + m[1] : "";
+  if (!cleanPhone) return { success: false, orders: [], error: "Invalid BD phone" };
+
+  const cached = wcCustomerOrderCache.get(cleanPhone);
+  if (cached && (Date.now() - cached.ts < WC_ORDER_CACHE_TTL_MS)) {
+    return cached.data;
+  }
+
+  let siteOrigin = "https://deencommerce.com";
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+    try {
+      const stored = await new Promise(r => chrome.storage.local.get(["wp_connected_site"], r));
+      if (stored && stored.wp_connected_site) {
+        siteOrigin = stored.wp_connected_site.replace(/\/+$/, "");
+      }
+    } catch (e) {}
+  }
+
+  const searchUrl = `${siteOrigin}/wp-admin/admin.php?page=wc-orders&s=${encodeURIComponent(cleanPhone)}`;
+  const legacyUrl = `${siteOrigin}/wp-admin/edit.php?s=${encodeURIComponent(cleanPhone)}&post_type=shop_order`;
+
+  for (const url of [searchUrl, legacyUrl]) {
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 7000);
+      const resp = await fetch(url, { credentials: "include", signal: controller.signal });
+      clearTimeout(tid);
+      if (!resp || !resp.ok) continue;
+      if (resp.url && /wp-login\.php/i.test(resp.url)) {
+        return { success: false, notLoggedIn: true, orders: [], searchUrl };
+      }
+      const html = await resp.text();
+      if (/wp-login\.php|name=["']log["']/i.test(html) && !/wc-orders|wp-list-table/i.test(html)) {
+        return { success: false, notLoggedIn: true, orders: [], searchUrl };
+      }
+      const orders = parseWooCommerceOrderSearchHTML(html, siteOrigin);
+      const result = {
+        success: true,
+        phone: cleanPhone,
+        count: orders.length,
+        orders,
+        searchUrl: orders.length === 1 ? orders[0].url : searchUrl
+      };
+      if (wcCustomerOrderCache.size >= 300) {
+        const oldestKey = wcCustomerOrderCache.keys().next().value;
+        wcCustomerOrderCache.delete(oldestKey);
+      }
+      wcCustomerOrderCache.set(cleanPhone, { ts: Date.now(), data: result });
+      return result;
+    } catch (e) {}
+  }
+
+  return { success: false, orders: [], searchUrl };
+}
+
+/**
  * Handle background customer rating & courier intelligence lookup
  */
 async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh = false) {
@@ -2996,7 +3109,9 @@ if (typeof module !== "undefined" && module.exports) {
     parseTinyFishSSELine,
     runTinyFishAutomation,
     cancelTinyFishRun,
-    handleCreateSteadfastOrder
+    handleCreateSteadfastOrder,
+    parseWooCommerceOrderSearchHTML,
+    handleWcCustomerOrderLookup
   };
 }
 

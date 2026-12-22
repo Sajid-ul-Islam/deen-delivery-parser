@@ -73,11 +73,22 @@
 
   const BD_PHONE_CLEAN_REGEX = /(?:(?:\+?880)|880|0)?(1[3-9]\d{8})\b/;
 
+  function toAsciiDigits(str) {
+    if (!str) return "";
+    const bn = "০১২৩৪৫৬৭৮৯";
+    return String(str).replace(/[০-৯]/g, d => String(bn.indexOf(d)));
+  }
+
   function normalizeBDPhone(raw) {
-    if (typeof _parser.normalizeBDPhone === "function") return _parser.normalizeBDPhone(raw);
     if (!raw || typeof raw !== "string") return null;
-    const digits = raw.replace(/[^\d+]/g, "");
-    const cleanMatch = digits.match(BD_PHONE_CLEAN_REGEX);
+    const ascii = toAsciiDigits(raw);
+    if (typeof _parser.normalizeBDPhone === "function") {
+      const fromParser = _parser.normalizeBDPhone(ascii);
+      if (fromParser) return fromParser;
+    }
+    const digits = ascii.replace(/[^\d]/g, "");
+    // Strip leading 00880, 880, or 0
+    const cleanMatch = digits.match(/^(?:00880|880|0)?(1[3-9]\d{8})$/) || digits.match(/(?:00880|880|0)?(1[3-9]\d{8})/);
     return cleanMatch && cleanMatch[1] ? "0" + cleanMatch[1] : null;
   }
 
@@ -1618,16 +1629,16 @@
         riskIcon = '🔑';
       } else if (data.isNewCustomer || total === 0) {
         riskTheme = 'new';
-        riskLabel = '⭐ New Buyer';
-        riskIcon = '⭐';
-      } else if (data.riskLevel === 'high' || rate < 70) {
+        riskLabel = 'New Buyer';
+        riskIcon = '★';
+      } else if (data.riskLevel === 'high' || rate < 67) {
         riskTheme = 'high';
-        riskLabel = `⚠️ ${rate}% Risk`;
-        riskIcon = '⚠️';
-      } else if (data.riskLevel === 'medium' || rate < 85) {
+        riskLabel = `${rate}% Risk`;
+        riskIcon = '⚠';
+      } else if (data.riskLevel === 'medium' || rate < 80) {
         riskTheme = 'medium';
-        riskLabel = `⚡ ${rate}% Ratio`;
-        riskIcon = '⚡';
+        riskLabel = `${rate}% Ratio`;
+        riskIcon = '!';
       }
 
       badge.className = `deen-wa-rating-badge deen-wa-risk-${riskTheme}`;
@@ -1636,23 +1647,36 @@
       const statsSnippet = total > 0 ? `<span class="deen-wa-badge-count">(${delivered}/${total})</span>` : '';
 
       badge.innerHTML = `
-        <span class="deen-wa-badge-indicator" role="button" title="View Customer Intelligence & Multi-Courier Score">
+        <span class="deen-wa-badge-indicator" role="button" title="View Customer Intelligence & Pathao Score">
           <span class="deen-wa-badge-icon">${riskIcon}</span>
           <span class="deen-wa-badge-score">${riskLabel}</span>
           ${statsSnippet}
         </span>
+        <a class="deen-wa-btn-qr deen-wa-header-wc-link" href="#" target="_blank" rel="noopener noreferrer" style="display:none;background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;text-decoration:none;" title="Open customer previous orders in WooCommerce"></a>
         <div class="deen-wa-badge-actions">
-          <button class="deen-wa-btn-qr deen-wa-btn-adv" title="1-Click Send Advance ৳90 Delivery Fee to WhatsApp">
-            <span>💰 ৳90 Adv</span>
+          <button class="deen-wa-btn-qr deen-wa-btn-adv" title="1-Click Send Advance Delivery Fee to WhatsApp">
+            <span>Adv Fee</span>
           </button>
           <button class="deen-wa-btn-qr deen-wa-btn-confirm" title="1-Click Send Order Confirmation to WhatsApp">
-            <span>✅ Confirm</span>
+            <span>Confirm</span>
           </button>
           <button class="deen-wa-btn-qr deen-wa-btn-sidebar" title="Open In-Page Intelligence Sidebar">
-            <span>📌</span>
+            <span>Details</span>
           </button>
         </div>
       `;
+
+      const headerWcLink = badge.querySelector('.deen-wa-header-wc-link');
+      if (headerWcLink) {
+        fetchWcOrdersForPhone(phone, (wcRes) => {
+          if (!wcRes || !wcRes.success || !Array.isArray(wcRes.orders) || wcRes.orders.length === 0) return;
+          const latest = wcRes.orders[0];
+          const extra = wcRes.orders.length > 1 ? ` +${wcRes.orders.length - 1}` : '';
+          headerWcLink.textContent = `WC #${latest.orderId}${latest.status ? ' • ' + latest.status : ''}${extra}`;
+          headerWcLink.href = wcRes.searchUrl || latest.url;
+          headerWcLink.style.display = 'inline-flex';
+        });
+      }
 
       const indicator = badge.querySelector('.deen-wa-badge-indicator');
       if (indicator) {
@@ -1902,6 +1926,274 @@
     }
   }
 
+  const _waInlineRatingCache = new Map();
+  const _waInlineWcCache = new Map();
+
+  function fetchWcOrdersForPhone(phone, cb) {
+    if (!phone || typeof cb !== "function") return;
+    if (_waInlineWcCache.has(phone)) {
+      cb(_waInlineWcCache.get(phone));
+      return;
+    }
+    if (!isExtensionValid() || typeof chrome === "undefined" || !chrome.runtime || !chrome.runtime.sendMessage) {
+      cb(null);
+      return;
+    }
+    try {
+      chrome.runtime.sendMessage({ action: "check_wc_customer_orders", phone }, (res) => {
+        if (chrome.runtime.lastError || !res) { cb(null); return; }
+        _waInlineWcCache.set(phone, res);
+        cb(res);
+      });
+    } catch (e) {
+      cb(null);
+    }
+  }
+
+  function fetchInlineRatingForPhone(phone, cb) {
+    if (!phone || typeof cb !== "function") return;
+    if (_waInlineRatingCache.has(phone)) {
+      cb(_waInlineRatingCache.get(phone));
+      return;
+    }
+    if (!isExtensionValid() || typeof chrome === "undefined" || !chrome.runtime || !chrome.runtime.sendMessage) {
+      cb(null);
+      return;
+    }
+    try {
+      chrome.runtime.sendMessage({ action: "fetch_customer_rating", phone }, (res) => {
+        if (chrome.runtime.lastError || !res || !res.success) { cb(null); return; }
+        _waInlineRatingCache.set(phone, res);
+        cb(res);
+      });
+    } catch (e) {
+      cb(null);
+    }
+  }
+
+  /**
+   * Injects icon-only Copy buttons, Customer Rating pills, and WooCommerce Previous Order links
+   * beside every BD phone number (normalized to 01XXXXXXXXX) and Order ID on WhatsApp Web.
+   */
+  function injectWhatsAppChatCopyButtons() {
+    if (typeof document === "undefined" || !document.body) return;
+    if (typeof window === "undefined" || !window.location ||
+        !window.location.hostname || !window.location.hostname.includes("web.whatsapp.com")) {
+      return;
+    }
+    if (typeof document.createTreeWalker !== "function" || typeof NodeFilter === "undefined") return;
+
+    const COPY_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+    const CHECK_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+    const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "INPUT", "TEXTAREA", "SELECT", "OPTION", "BUTTON", "SVG", "PATH"]);
+
+    const showWAMiniToast = (msg) => {
+      let t = document.getElementById("deen-wa-copy-toast");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "deen-wa-copy-toast";
+        t.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:999999;background:#0f172a;color:#ffffff;padding:7px 14px;border-radius:20px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,0.25);pointer-events:none;";
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(t._hideTimer);
+      t._hideTimer = setTimeout(() => { if (t) t.style.display = "none"; }, 1800);
+    };
+
+    const makeCopyBtn = (valueToCopy, ariaLabel, className) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = className;
+      if (typeof btn.setAttribute === "function") btn.setAttribute("aria-label", ariaLabel);
+      btn.title = `Copy ${valueToCopy}`;
+      btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;min-width:18px;min-height:18px;margin-left:5px;padding:0;border:1px solid #86efac;border-radius:4px;background:#f0fdf4;color:#15803d;cursor:pointer;vertical-align:middle;line-height:1;flex-shrink:0;";
+      btn.innerHTML = COPY_SVG;
+      btn.addEventListener("click", (e) => {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+        const done = () => {
+          btn.innerHTML = CHECK_SVG;
+          btn.style.borderColor = "#16a34a";
+          btn.style.background = "#dcfce7";
+          showWAMiniToast(`Copied: ${valueToCopy}`);
+          setTimeout(() => {
+            btn.innerHTML = COPY_SVG;
+            btn.style.borderColor = "#86efac";
+            btn.style.background = "#f0fdf4";
+          }, 1500);
+        };
+        if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(valueToCopy).then(done).catch(() => {});
+        } else {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = valueToCopy;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            done();
+          } catch (err) {}
+        }
+      });
+      return btn;
+    };
+
+    const PHONE_CANDIDATE_RX = /(?:(?:\+?88\s*0|0088\s*0|\+?৮৮\s*০)\s*)?(?:0?1[3-9](?:[\s.-]*\d){8}|০?১[৩-৯](?:[\s.-]*[০-৯]){8})/;
+    const ORDER_CANDIDATE_RX = /(?:(?:order|অর্ডার)\s*(?:no\.?|id|#|:)?\s*#?|#)([0-9০-৯]{4,}(?:\s+[cswCSW])?)\b/i;
+
+    const textNodes = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node && node.nodeValue && node.nodeValue.trim()) {
+        textNodes.push(node);
+      }
+    }
+
+    textNodes.forEach(tn => {
+      const parent = tn.parentElement;
+      if (!parent || SKIP_TAGS.has(parent.tagName)) return;
+      if (parent.isContentEditable) return;
+      if (parent.closest && parent.closest("[contenteditable='true'], .deen-wa-copy-btn, .deen-wa-inline-meta, button, a.deen-wa-inline-wc-pill")) return;
+
+      const raw = tn.nodeValue.trim();
+      if (raw.length > 350) return;
+
+      // 1. Phone number: Copy icon + Customer Rating pill + WooCommerce previous order link
+      const phoneMatch = raw.match(PHONE_CANDIDATE_RX);
+      if (phoneMatch) {
+        const normalizedPhone = normalizeBDPhone(phoneMatch[0]);
+        if (normalizedPhone && (!parent.dataset || parent.dataset.deenWaPhoneCopy !== "true")) {
+          if (!parent.querySelector || !parent.querySelector(".deen-wa-phone-copy-btn")) {
+            if (parent.dataset) parent.dataset.deenWaPhoneCopy = "true";
+
+            const wrap = document.createElement("span");
+            wrap.className = "deen-wa-inline-meta";
+            wrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;margin-left:5px;vertical-align:middle;flex-wrap:wrap;";
+
+            const copyBtn = makeCopyBtn(normalizedPhone, `Copy normalized phone ${normalizedPhone}`, "deen-wa-copy-btn deen-wa-phone-copy-btn");
+            copyBtn.style.marginLeft = "0";
+            wrap.appendChild(copyBtn);
+
+            const ratingPill = document.createElement("button");
+            ratingPill.type = "button";
+            ratingPill.className = "deen-wa-inline-rating-pill";
+            ratingPill.textContent = "⏳";
+            ratingPill.title = `Checking Pathao rating for ${normalizedPhone}`;
+            ratingPill.style.cssText = "display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 6px;border-radius:9999px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-size:10.5px;font-weight:700;cursor:pointer;line-height:1;";
+            ratingPill.addEventListener("click", (e) => {
+              if (e && typeof e.preventDefault === "function") e.preventDefault();
+              if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+              showCustomerRatingModal(normalizedPhone);
+            });
+            wrap.appendChild(ratingPill);
+
+            const wcPill = document.createElement("a");
+            wcPill.className = "deen-wa-inline-wc-pill";
+            wcPill.target = "_blank";
+            wcPill.rel = "noopener noreferrer";
+            wcPill.style.cssText = "display:none;align-items:center;gap:3px;height:18px;padding:0 6px;border-radius:9999px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-size:10.5px;font-weight:700;text-decoration:none;line-height:1;";
+            wrap.appendChild(wcPill);
+
+            if (parent.insertBefore) {
+              parent.insertBefore(wrap, tn.nextSibling);
+            } else {
+              parent.appendChild(wrap);
+            }
+
+            // Populate Pathao Rating pill
+            fetchInlineRatingForPhone(normalizedPhone, (r) => {
+              if (!r) {
+                ratingPill.style.display = "none";
+                return;
+              }
+              const total = r.totalParcels || 0;
+              const del = r.deliveredCount || 0;
+              const rate = typeof r.successRate === "number" ? r.successRate : 100;
+              if (total === 0 || r.isNewCustomer) {
+                ratingPill.textContent = "New";
+                ratingPill.style.background = "#eff6ff";
+                ratingPill.style.borderColor = "#93c5fd";
+                ratingPill.style.color = "#1d4ed8";
+                ratingPill.title = "New customer (0 parcels on Pathao) — Click for details";
+              } else if (r.riskLevel === "high" || rate < 67) {
+                ratingPill.textContent = `⚠ ${rate}% (${del}/${total}) • Adv`;
+                ratingPill.style.background = "#fef2f2";
+                ratingPill.style.borderColor = "#fca5a5";
+                ratingPill.style.color = "#b91c1c";
+                ratingPill.title = `Risky (<67%): ${del}/${total} delivered — Click for details`;
+              } else if (r.riskLevel === "medium" || rate < 80) {
+                ratingPill.textContent = `! ${rate}% (${del}/${total})`;
+                ratingPill.style.background = "#fffbeb";
+                ratingPill.style.borderColor = "#fcd34d";
+                ratingPill.style.color = "#b45309";
+                ratingPill.title = `Caution: ${del}/${total} delivered — Click for details`;
+              } else {
+                ratingPill.textContent = `✓ ${rate}% (${del}/${total})`;
+                ratingPill.style.background = "#f0fdf4";
+                ratingPill.style.borderColor = "#86efac";
+                ratingPill.style.color = "#15803d";
+                ratingPill.title = `Safe buyer: ${del}/${total} delivered — Click for details`;
+              }
+            });
+
+            // Populate WooCommerce Previous Orders link pill
+            fetchWcOrdersForPhone(normalizedPhone, (wcRes) => {
+              if (!wcRes || !wcRes.success || !Array.isArray(wcRes.orders) || wcRes.orders.length === 0) return;
+              const latest = wcRes.orders[0];
+              const extra = wcRes.orders.length > 1 ? ` +${wcRes.orders.length - 1}` : "";
+              const statusTxt = latest.status ? ` • ${latest.status}` : "";
+              wcPill.textContent = `WC #${latest.orderId}${statusTxt}${extra}`;
+              wcPill.href = wcRes.searchUrl || latest.url;
+              wcPill.title = `Open ${wcRes.orders.length} WooCommerce order(s) for ${normalizedPhone}`;
+              wcPill.style.display = "inline-flex";
+            });
+          }
+        }
+      }
+
+      // 2. Order ID (e.g. "#22881", "Order #22881", "অর্ডার #২২৮৮১", "#22881 w")
+      const orderMatch = raw.match(ORDER_CANDIDATE_RX);
+      if (orderMatch) {
+        const cleanOrder = toAsciiDigits(orderMatch[1]).trim();
+        if (cleanOrder && !normalizeBDPhone(cleanOrder) && (!parent.dataset || parent.dataset.deenWaOrderCopy !== "true")) {
+          if (!parent.querySelector || !parent.querySelector(".deen-wa-order-copy-btn")) {
+            if (parent.dataset) parent.dataset.deenWaOrderCopy = "true";
+            const btn = makeCopyBtn(cleanOrder, `Copy order number ${cleanOrder}`, "deen-wa-copy-btn deen-wa-order-copy-btn");
+            if (parent.insertBefore) {
+              parent.insertBefore(btn, tn.nextSibling);
+            } else {
+              parent.appendChild(btn);
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function initWhatsAppCopyObserver() {
+    if (typeof window === "undefined" || !window.location ||
+        !window.location.hostname || !window.location.hostname.includes("web.whatsapp.com")) {
+      return;
+    }
+    try { injectWhatsAppChatCopyButtons(); } catch (e) {}
+    if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+      let timer = null;
+      const obs = new MutationObserver(() => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          try { injectWhatsAppChatCopyButtons(); } catch (e) {}
+        }, 250);
+      });
+      obs.observe(document.body || document.documentElement, { childList: true, subtree: true });
+    }
+  }
+
   // Initialize listeners
   function init() {
     if (!isExtensionValid()) return;
@@ -1910,6 +2202,7 @@
     initCopyListener();
     initWhatsAppActiveChatDetector();
     initWhatsAppQueue();
+    initWhatsAppCopyObserver();
   }
 
   if (document.readyState === "loading") {

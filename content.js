@@ -35,13 +35,9 @@
   let isExpanded = false;
 
   function initFloatingWidget() {
-    if (document.getElementById("deen-floating-widget")) return;
-
-    const container = document.createElement("div");
-    container.id = "deen-floating-widget";
-    document.body.appendChild(container);
-
-    renderWidget(container);
+    // Removed bottom-right floating pill per user preference
+    const existing = typeof document !== "undefined" ? document.getElementById("deen-floating-widget") : null;
+    if (existing) existing.remove();
   }
 
   function extractPageText() {
@@ -1640,28 +1636,172 @@
     if (interval && typeof interval.unref === "function") {
       interval.unref();
     }
-  
+  })();
+
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       scanAndDecorateNDRRows,
       showNDRRescueModal,
       initNDRRescueListener,
       injectMerchantNameNormalizer,
+      injectPathaoListCopyButtons,
       getNDRAlerts: () => cachedNDRAlerts
     };
   }
 
-})();
+  function injectPathaoListCopyButtons() {
+    if (typeof document === "undefined" || !document.body) return;
+    if (typeof location !== "undefined" && !/\/courier\/orders/i.test(location.pathname || "")) return;
+
+    const COPY_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+    const CHECK_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+    const makeCopyBtn = (valueToCopy, ariaLabel, className) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = className;
+      if (typeof btn.setAttribute === "function") btn.setAttribute("aria-label", ariaLabel);
+      btn.title = `Copy ${valueToCopy}`;
+      btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;min-width:18px;min-height:18px;margin-left:5px;padding:0;border:1px solid #86efac;border-radius:4px;background:#f0fdf4;color:#15803d;cursor:pointer;vertical-align:middle;line-height:1;flex-shrink:0;";
+      btn.innerHTML = COPY_SVG;
+      btn.addEventListener("click", (e) => {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+        const done = () => {
+          btn.innerHTML = CHECK_SVG;
+          btn.style.borderColor = "#16a34a";
+          btn.style.background = "#dcfce7";
+          if (typeof showToast === "function") showToast(`Copied: ${valueToCopy}`);
+          setTimeout(() => {
+            btn.innerHTML = COPY_SVG;
+            btn.style.borderColor = "#86efac";
+            btn.style.background = "#f0fdf4";
+          }, 1500);
+        };
+        if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(valueToCopy).then(done).catch(() => {});
+        } else {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = valueToCopy;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            done();
+          } catch (err) {}
+        }
+      });
+      return btn;
+    };
+
+    const PHONE_RX = /\b01[3-9]\d{8}\b/;
+    const ORDER_ID_RX = /^\s*#?(\d{4,}(?:\s+[a-zA-Z]{1,3})?)\s*$/;
+    const CONSIGNMENT_RX = /\b[A-Z]{2}\d{6}[A-Z0-9]{4,}\b/;
+    const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "INPUT", "TEXTAREA", "SELECT", "OPTION", "BUTTON", "SVG", "PATH"]);
+
+    const hasConsignmentAncestor = (el) => {
+      let cur = el;
+      for (let depth = 0; depth < 7 && cur && cur !== document.body; depth++) {
+        const text = cur.textContent || "";
+        // Avoid walking all the way up to the whole table/list wrapper (must be a single row)
+        if (text.length > 600) return false;
+        const matches = text.match(/\b[A-Z]{2}\d{6}[A-Z0-9]{4,}\b/g);
+        if (matches && matches.length === 1) return true;
+        if (matches && matches.length > 1) return false;
+        cur = cur.parentElement;
+      }
+      return false;
+    };
+
+    // Universal TreeWalker works across <table>, flexbox <div>, grid <div>, Ant Table, and custom Vue components
+    if (typeof document.createTreeWalker === "function" && typeof NodeFilter !== "undefined") {
+      const textNodes = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node && node.nodeValue && node.nodeValue.trim()) {
+          textNodes.push(node);
+        }
+      }
+
+      textNodes.forEach(tn => {
+        const parent = tn.parentElement;
+        if (!parent || SKIP_TAGS.has(parent.tagName)) return;
+        if (parent.closest && parent.closest(".deen-pathao-phone-copy-btn, .deen-pathao-order-copy-btn, button")) return;
+        const raw = tn.nodeValue.trim();
+
+        // 1. Phone number anywhere in the delivery list row
+        const phoneMatch = raw.match(PHONE_RX);
+        if (phoneMatch) {
+          if (parent.dataset && parent.dataset.deenPhoneCopyInjected === "true") return;
+          if (parent.querySelector && parent.querySelector(".deen-pathao-phone-copy-btn")) return;
+          if (parent.dataset) parent.dataset.deenPhoneCopyInjected = "true";
+          const btn = makeCopyBtn(phoneMatch[0], "Copy phone number", "deen-pathao-phone-copy-btn");
+          if (parent.insertBefore) {
+            parent.insertBefore(btn, tn.nextSibling);
+          } else {
+            parent.appendChild(btn);
+          }
+          return;
+        }
+
+        // 2. Order ID (e.g. "22877", "22884", "22877 w", "22868 s", "22875 c") inside a single consignment row
+        const orderMatch = raw.match(ORDER_ID_RX);
+        if (orderMatch) {
+          const val = orderMatch[1].trim();
+          if (PHONE_RX.test(val) || CONSIGNMENT_RX.test(val)) return;
+          if (/[৳%\/]/.test(parent.textContent || "")) return;
+          if (parent.dataset && parent.dataset.deenOrderCopyInjected === "true") return;
+          if (parent.querySelector && parent.querySelector(".deen-pathao-order-copy-btn")) return;
+          if (!hasConsignmentAncestor(parent)) return;
+          if (parent.dataset) parent.dataset.deenOrderCopyInjected = "true";
+          const btn = makeCopyBtn(val, "Copy order number", "deen-pathao-order-copy-btn");
+          if (parent.insertBefore) {
+            parent.insertBefore(btn, tn.nextSibling);
+          } else {
+            parent.appendChild(btn);
+          }
+        }
+      });
+      return;
+    }
+
+    // Fallback for minimal mock environments without createTreeWalker
+    const rows = document.querySelectorAll("table tbody tr, [role='row']");
+    rows.forEach(row => {
+      const cells = Array.from(row.querySelectorAll("td, [role='cell']"));
+      cells.forEach(cell => {
+        const txt = (cell.textContent || "").trim();
+        const pm = txt.match(PHONE_RX);
+        if (pm && (!cell.dataset || cell.dataset.deenPhoneCopyInjected !== "true")) {
+          if (cell.dataset) cell.dataset.deenPhoneCopyInjected = "true";
+          cell.appendChild(makeCopyBtn(pm[0], "Copy phone number", "deen-pathao-phone-copy-btn"));
+          return;
+        }
+        const om = txt.match(ORDER_ID_RX);
+        if (om && (!cell.dataset || cell.dataset.deenOrderCopyInjected !== "true")) {
+          if (cell.dataset) cell.dataset.deenOrderCopyInjected = "true";
+          cell.appendChild(makeCopyBtn(om[1].trim(), "Copy order number", "deen-pathao-order-copy-btn"));
+        }
+      });
+    });
+  }
 
   function initMerchantNameNormalizerObserver() {
     if (typeof document === "undefined" || !document.body) return;
-    injectMerchantNameNormalizer();
+    try { injectMerchantNameNormalizer(); } catch (e) {}
+    try { injectPathaoListCopyButtons(); } catch (e) {}
     if (typeof MutationObserver !== "undefined") {
       let debounceTimer = null;
       const obs = new MutationObserver(() => {
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
-          injectMerchantNameNormalizer();
+          try { injectMerchantNameNormalizer(); } catch (e) {}
+          try { injectPathaoListCopyButtons(); } catch (e) {}
         }, 250);
       });
       obs.observe(document.body, { childList: true, subtree: true });
