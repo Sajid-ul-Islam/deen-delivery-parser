@@ -209,11 +209,16 @@ function initActionHandlers() {
     });
   });
 
+  const formatExportTimestamp = (d = new Date()) => {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+  };
+
   // Export buttons
   document.getElementById("btn-export-excel").addEventListener("click", () => {
     if (!currentRecords.length) return;
-    const todayStr = new Date().toISOString().split("T")[0];
-    exportToXLSX(currentRecords, `deliveries_${todayStr}.xlsx`);
+    const stamp = formatExportTimestamp();
+    exportToXLSX(currentRecords, `deliveries_${stamp}.xlsx`);
     showToast(`Exported ${currentRecords.length} records to Excel (.xlsx)!`);
   });
 
@@ -222,8 +227,8 @@ function initActionHandlers() {
     btnConsOrderXlsx.addEventListener("click", () => {
       if (!currentRecords.length) return;
       const { bytes, total, duplicateOrderCount } = buildStyledConsOrderXlsxBytes(currentRecords);
-      const todayStr = new Date().toISOString().split("T")[0];
-      const fname = `consignment_orders_${todayStr}.xlsx`;
+      const stamp = formatExportTimestamp();
+      const fname = `consignment_orders_${stamp}.xlsx`;
       const blob = new Blob([bytes], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       });
