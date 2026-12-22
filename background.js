@@ -2020,39 +2020,54 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
     return p.startsWith("0") ? p : "0" + p;
   })();
 
-  // Check 10-minute cache if forceRefresh is not requested
+  let staleFallbackEntry = null;
+
+  // Check 10-minute fresh cache if forceRefresh is not requested; retain expired entry (< 7 days) as offline fallback
   if (!forceRefresh) {
     if (customerRatingMemoryCache.has(cleanPhone)) {
       const memEntry = customerRatingMemoryCache.get(cleanPhone);
-      if (memEntry && memEntry.timestamp && (Date.now() - memEntry.timestamp < RATING_CACHE_TTL_MS) && memEntry.result) {
-        const cachedResult = Object.assign({}, memEntry.result, {
-          cached: true,
-          cacheSource: "memory",
-          cachedAt: memEntry.timestamp,
-          cacheAgeMs: Date.now() - memEntry.timestamp
-        });
-        sendResponse(cachedResult);
-        return;
+      if (memEntry && memEntry.timestamp && memEntry.result) {
+        if (Date.now() - memEntry.timestamp < RATING_CACHE_TTL_MS) {
+          const cachedResult = Object.assign({}, memEntry.result, {
+            cached: true,
+            cacheSource: "memory",
+            cachedAt: memEntry.timestamp,
+            cacheAgeMs: Date.now() - memEntry.timestamp
+          });
+          sendResponse(cachedResult);
+          return;
+        }
+        if (memEntry.result.pathaoStatus === "live" || memEntry.result.pathaoStatus === "clean_record" || (memEntry.result.totalParcels || 0) > 0) {
+          staleFallbackEntry = memEntry;
+        }
       }
     }
     if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
       try {
         const store = await new Promise(r => chrome.storage.local.get(["customer_rating_cache"], r));
         const storedEntry = store && store.customer_rating_cache && store.customer_rating_cache[cleanPhone];
-        if (storedEntry && storedEntry.timestamp && (Date.now() - storedEntry.timestamp < RATING_CACHE_TTL_MS) && storedEntry.result) {
-          if (customerRatingMemoryCache.size >= MAX_RATING_CACHE_ENTRIES) {
-            const oldestKey = customerRatingMemoryCache.keys().next().value;
-            if (oldestKey) customerRatingMemoryCache.delete(oldestKey);
+        if (storedEntry && storedEntry.timestamp && storedEntry.result) {
+          if (Date.now() - storedEntry.timestamp < RATING_CACHE_TTL_MS) {
+            if (customerRatingMemoryCache.size >= MAX_RATING_CACHE_ENTRIES) {
+              const oldestKey = customerRatingMemoryCache.keys().next().value;
+              if (oldestKey) customerRatingMemoryCache.delete(oldestKey);
+            }
+            customerRatingMemoryCache.set(cleanPhone, storedEntry);
+            const cachedResult = Object.assign({}, storedEntry.result, {
+              cached: true,
+              cacheSource: "storage",
+              cachedAt: storedEntry.timestamp,
+              cacheAgeMs: Date.now() - storedEntry.timestamp
+            });
+            sendResponse(cachedResult);
+            return;
           }
-          customerRatingMemoryCache.set(cleanPhone, storedEntry);
-          const cachedResult = Object.assign({}, storedEntry.result, {
-            cached: true,
-            cacheSource: "storage",
-            cachedAt: storedEntry.timestamp,
-            cacheAgeMs: Date.now() - storedEntry.timestamp
-          });
-          sendResponse(cachedResult);
-          return;
+          if (!staleFallbackEntry && (Date.now() - storedEntry.timestamp < 7 * 24 * 60 * 60 * 1000)) {
+            if (storedEntry.result.pathaoStatus === "live" || storedEntry.result.pathaoStatus === "clean_record" || (storedEntry.result.totalParcels || 0) > 0) {
+              staleFallbackEntry = storedEntry;
+            }
+          }
+          customerRatingMemoryCache.delete(cleanPhone);
         } else if (storedEntry) {
           customerRatingMemoryCache.delete(cleanPhone);
         }
@@ -2373,33 +2388,49 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
     }
   };
 
-  // Cache result in memory map with max capacity enforcement
-  if (customerRatingMemoryCache.size >= MAX_RATING_CACHE_ENTRIES) {
-    const oldestKey = customerRatingMemoryCache.keys().next().value;
-    if (oldestKey) customerRatingMemoryCache.delete(oldestKey);
+  // If live Pathao fetch failed (token_missing / offline), fall back to saved local rating instead of overwriting good data
+  if ((pathaoStatus === "token_missing" || pathaoStatus === "not_connected") && staleFallbackEntry && staleFallbackEntry.result) {
+    const offlineResult = Object.assign({}, staleFallbackEntry.result, {
+      cached: true,
+      staleFallback: true,
+      cacheSource: "local_offline_fallback",
+      cachedAt: staleFallbackEntry.timestamp,
+      cacheAgeMs: Date.now() - staleFallbackEntry.timestamp
+    });
+    if (typeof sendResponse === "function") sendResponse(offlineResult);
+    return;
   }
-  customerRatingMemoryCache.set(cleanPhone, {
-    timestamp: Date.now(),
-    result: result
-  });
 
-  // Persist result in chrome.storage.local
-  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
-    try {
-      chrome.storage.local.get(["customer_rating_cache"], (store) => {
-        const cache = (store && store.customer_rating_cache) || {};
-        cache[cleanPhone] = {
-          timestamp: Date.now(),
-          result: result
-        };
-        const keys = Object.keys(cache);
-        if (keys.length > 500) {
-          const oldestKey = keys.reduce((minK, k) => (cache[k].timestamp < cache[minK].timestamp ? k : minK), keys[0]);
-          delete cache[oldestKey];
-        }
-        chrome.storage.local.set({ customer_rating_cache: cache });
-      });
-    } catch (persistErr) { }
+  // Only cache valid live/clean results (never overwrite stored history with token_missing)
+  if (pathaoStatus !== "token_missing") {
+    // Cache result in memory map with max capacity enforcement
+    if (customerRatingMemoryCache.size >= MAX_RATING_CACHE_ENTRIES) {
+      const oldestKey = customerRatingMemoryCache.keys().next().value;
+      if (oldestKey) customerRatingMemoryCache.delete(oldestKey);
+    }
+    customerRatingMemoryCache.set(cleanPhone, {
+      timestamp: Date.now(),
+      result: result
+    });
+
+    // Persist result in chrome.storage.local
+    if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+      try {
+        chrome.storage.local.get(["customer_rating_cache"], (store) => {
+          const cache = (store && store.customer_rating_cache) || {};
+          cache[cleanPhone] = {
+            timestamp: Date.now(),
+            result: result
+          };
+          const keys = Object.keys(cache);
+          if (keys.length > 500) {
+            const oldestKey = keys.reduce((minK, k) => (cache[k].timestamp < cache[minK].timestamp ? k : minK), keys[0]);
+            delete cache[oldestKey];
+          }
+          chrome.storage.local.set({ customer_rating_cache: cache });
+        });
+      } catch (persistErr) { }
+    }
   }
 
   sendResponse(result);
