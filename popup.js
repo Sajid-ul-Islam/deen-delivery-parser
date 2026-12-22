@@ -224,29 +224,63 @@ function initActionHandlers() {
       const sorted = [...currentRecords].sort((a, b) => {
         const oa = String(a["Order ID"] || "").trim();
         const ob = String(b["Order ID"] || "").trim();
-        const na = parseInt((oa.match(/\d+/) || ["0"])[0], 10);
-        const nb = parseInt((ob.match(/\d+/) || ["0"])[0], 10);
-        if (na !== nb) return na - nb;
+        const isNumA = /^\d+$/.test(oa);
+        const isNumB = /^\d+$/.test(ob);
+        if (isNumA && isNumB) {
+          const na = Number(oa);
+          const nb = Number(ob);
+          if (na !== nb) return na - nb;
+        }
+        if (isNumA !== isNumB) return isNumA ? -1 : 1;
         return oa.localeCompare(ob, undefined, { numeric: true, sensitivity: "base" });
       });
 
-      const rows = sorted.map((r, idx) => ({
-        "#": idx + 1,
-        "Consignment ID": String(r["Consignment ID"] || "").trim(),
-        "Order ID": String(r["Order ID"] || "").trim()
-      }));
+      const total = sorted.length;
+      const half = Math.ceil(total / 2);
+      const aoa = [
+        ["", "Consignment ID", "Order ID", "", "", "", ""]
+      ];
+      for (let i = 0; i < half; i++) {
+        const left = sorted[i];
+        const row = [
+          i + 1,
+          String(left["Consignment ID"] || "").trim(),
+          String(left["Order ID"] || "").trim(),
+          ""
+        ];
+        const rightIdx = i + half;
+        if (rightIdx < total) {
+          const right = sorted[rightIdx];
+          row.push(
+            rightIdx + 1,
+            String(right["Consignment ID"] || "").trim(),
+            String(right["Order ID"] || "").trim()
+          );
+        }
+        aoa.push(row);
+      }
 
       const todayStr = new Date().toISOString().split("T")[0];
       const fname = `consignment_orders_${todayStr}.xlsx`;
       if (typeof XLSX !== "undefined" && XLSX.utils && typeof XLSX.writeFile === "function") {
-        const ws = XLSX.utils.json_to_sheet(rows);
-        ws["!cols"] = [{ wch: 6 }, { wch: 22 }, { wch: 16 }];
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws["!cols"] = [
+          { wch: 6 },
+          { wch: 18 },
+          { wch: 14 },
+          { wch: 4 },
+          { wch: 6 },
+          { wch: 18 },
+          { wch: 14 }
+        ];
+        ws["!autofilter"] = { ref: `B1:C${half + 1}` };
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Consignments");
+        XLSX.utils.book_append_sheet(wb, ws, "Deliveries");
         XLSX.writeFile(wb, fname);
-        showToast(`Exported ${rows.length} sorted Consignment + Order IDs (.xlsx)!`);
+        showToast(`Exported ${total} sorted Consignment + Order IDs (.xlsx)!`);
       } else {
-        const csvLines = ["#,Consignment ID,Order ID", ...rows.map(x => `${x["#"]},"${x["Consignment ID"].replace(/"/g, '""')}","${x["Order ID"].replace(/"/g, '""')}"`)];
+        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const csvLines = aoa.map(r => r.map(esc).join(","));
         const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -256,7 +290,7 @@ function initActionHandlers() {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast(`Exported ${rows.length} sorted Consignment + Order IDs (.csv)!`);
+        showToast(`Exported ${total} sorted Consignment + Order IDs (.csv)!`);
       }
     });
   }
