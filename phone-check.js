@@ -2200,7 +2200,8 @@
     initSidebarDrawer();
     initHighlightListener();
     initCopyListener();
-    initWhatsAppActiveChatDetector();
+    const oldHeaderBadge = typeof document !== "undefined" ? document.getElementById("deen-wa-header-rating-badge") : null;
+    if (oldHeaderBadge) oldHeaderBadge.remove();
     initWhatsAppQueue();
     initWhatsAppCopyObserver();
   }
