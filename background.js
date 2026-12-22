@@ -2317,13 +2317,15 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
   const delivered = (pathaoStats ? pathaoStats.delivered : 0) + (steadfastStats ? steadfastStats.delivered : 0) + (storeHistory ? storeHistory.delivered : 0);
   const cancelled = (pathaoStats ? pathaoStats.cancelled : 0) + (steadfastStats ? steadfastStats.cancelled : 0) + (storeHistory ? storeHistory.cancelled : 0);
 
-  const isNewCustomer = total === 0;
+  const pathaoVerified = pathaoStatus === "live" || pathaoStatus === "clean_record";
+  const isUnverified = !pathaoVerified && total === 0;
+  const isNewCustomer = pathaoVerified && total === 0;
   let successRate = 100;
-  let riskLevel = "low";
+  let riskLevel = isUnverified ? "unknown" : "low";
   let riskLabel = "Safe Customer (Low Risk)";
   let riskColor = "#10b981";
 
-  if (!isNewCustomer && total > 0) {
+  if (total > 0) {
     successRate = Math.round((delivered / total) * 100);
     if (successRate >= 80) {
       riskLevel = "low";
@@ -2338,18 +2340,17 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
       riskLabel = `Risky Customer (<67%: ${successRate}% Success • Ask Advance)`;
       riskColor = "#ef4444";
     }
+  } else if (isNewCustomer) {
+    // Verified 0-order customer on Pathao
+    riskLabel = "New Customer (Clean History)";
+    riskColor = "#3b82f6";
   } else {
-    // Brand new customer with 0 delivery records
-    if (pathaoStatus === "token_missing") {
-      riskLabel = "Pathao Session Inactive (Open Tab Once)";
-      riskColor = "#f59e0b";
-    } else if (pathaoStatus === "clean_record" || pathaoStatus === "live") {
-      riskLabel = "New Customer (Clean History)";
-      riskColor = "#3b82f6";
-    } else {
-      riskLabel = "Customer Ready (No Returns Reported)";
-      riskColor = "#10b981";
-    }
+    // Pathao fetch failed (token missing, expired, or network error) — NEVER falsely mark as New Customer!
+    riskLevel = "unknown";
+    riskLabel = pathaoStatus === "token_missing"
+      ? "Pathao Not Synced (Click Sync)"
+      : "Pathao Unavailable (Click Sync)";
+    riskColor = "#f59e0b";
   }
 
   const result = {
@@ -2364,6 +2365,7 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
     riskLabel: riskLabel,
     riskColor: riskColor,
     isNewCustomer: isNewCustomer,
+    ratingUnavailable: isUnverified,
     pathaoStats: pathaoStats,
     pathaoStatus: pathaoStatus,
     steadfastStats: steadfastStats,
@@ -2401,8 +2403,8 @@ async function handleCustomerRatingRequest(rawPhone, sendResponse, forceRefresh 
     return;
   }
 
-  // Only cache valid live/clean results (never overwrite stored history with token_missing)
-  if (pathaoStatus !== "token_missing") {
+  // Only cache verified live/clean results (never overwrite stored history or cache unverified/token_missing)
+  if (!isUnverified && pathaoStatus !== "token_missing") {
     // Cache result in memory map with max capacity enforcement
     if (customerRatingMemoryCache.size >= MAX_RATING_CACHE_ENTRIES) {
       const oldestKey = customerRatingMemoryCache.keys().next().value;

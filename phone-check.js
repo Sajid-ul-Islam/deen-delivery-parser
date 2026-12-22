@@ -2190,41 +2190,80 @@
               parent.appendChild(wrap);
             }
 
-            // Populate Pathao Rating pill
-            fetchInlineRatingForPhone(normalizedPhone, (r) => {
+            // Populate Pathao Rating pill (never falsely show "New" when Pathao could not be fetched!)
+            const renderInlineRating = (r) => {
               if (!r) {
-                ratingPill.style.display = "none";
+                ratingPill.textContent = "🔄 Sync";
+                ratingPill.style.background = "#fffbeb";
+                ratingPill.style.borderColor = "#fcd34d";
+                ratingPill.style.color = "#92400e";
+                ratingPill.title = "Could not fetch Pathao rating — click to Sync Pathao";
+                ratingPill.dataset.needsSync = "true";
                 return;
               }
               const total = r.totalParcels || 0;
               const del = r.deliveredCount || 0;
               const rate = typeof r.successRate === "number" ? r.successRate : 100;
-              if (total === 0 || r.isNewCustomer) {
+              const unverified = r.ratingUnavailable || (total === 0 && r.pathaoStatus !== "clean_record" && !r.isNewCustomer);
+              if (unverified) {
+                ratingPill.textContent = "🔄 Sync";
+                ratingPill.style.background = "#fffbeb";
+                ratingPill.style.borderColor = "#fcd34d";
+                ratingPill.style.color = "#92400e";
+                ratingPill.title = "Could not fetch Pathao rating — click to Sync Pathao";
+                ratingPill.dataset.needsSync = "true";
+              } else if (total === 0 && r.isNewCustomer) {
+                delete ratingPill.dataset.needsSync;
                 ratingPill.textContent = "New";
                 ratingPill.style.background = "#eff6ff";
                 ratingPill.style.borderColor = "#93c5fd";
                 ratingPill.style.color = "#1d4ed8";
-                ratingPill.title = "New customer (0 parcels on Pathao) — Click for details";
+                ratingPill.title = "Verified new customer (0 parcels on Pathao) — Click for details";
               } else if (r.riskLevel === "high" || rate < 67) {
+                delete ratingPill.dataset.needsSync;
                 ratingPill.textContent = `⚠ ${rate}% (${del}/${total}) • Adv`;
                 ratingPill.style.background = "#fef2f2";
                 ratingPill.style.borderColor = "#fca5a5";
                 ratingPill.style.color = "#b91c1c";
                 ratingPill.title = `Risky (<67%): ${del}/${total} delivered — Click for details`;
               } else if (r.riskLevel === "medium" || rate < 80) {
+                delete ratingPill.dataset.needsSync;
                 ratingPill.textContent = `! ${rate}% (${del}/${total})`;
                 ratingPill.style.background = "#fffbeb";
                 ratingPill.style.borderColor = "#fcd34d";
                 ratingPill.style.color = "#b45309";
                 ratingPill.title = `Caution: ${del}/${total} delivered — Click for details`;
               } else {
+                delete ratingPill.dataset.needsSync;
                 ratingPill.textContent = `✓ ${rate}% (${del}/${total})`;
                 ratingPill.style.background = "#f0fdf4";
                 ratingPill.style.borderColor = "#86efac";
                 ratingPill.style.color = "#15803d";
                 ratingPill.title = `Safe buyer: ${del}/${total} delivered — Click for details`;
               }
-            });
+            };
+
+            // Override click when pill is in Sync-needed state so 1 click syncs Pathao & re-fetches!
+            ratingPill.addEventListener("click", (e) => {
+              if (ratingPill.dataset && ratingPill.dataset.needsSync === "true") {
+                if (e && typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+                if (e && typeof e.preventDefault === "function") e.preventDefault();
+                ratingPill.textContent = "⏳";
+                _waInlineRatingCache.delete(normalizedPhone);
+                if (isExtensionValid() && typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+                  chrome.runtime.sendMessage({ action: "force_sync_pathao_token" }, () => {
+                    chrome.runtime.sendMessage({ action: "fetch_customer_rating", phone: normalizedPhone, forceRefresh: true }, (fresh) => {
+                      if (fresh && fresh.success && !fresh.ratingUnavailable) {
+                        _waInlineRatingCache.set(normalizedPhone, fresh);
+                      }
+                      renderInlineRating(fresh && fresh.success ? fresh : null);
+                    });
+                  });
+                }
+              }
+            }, true);
+
+            fetchInlineRatingForPhone(normalizedPhone, renderInlineRating);
 
             // Populate WooCommerce Previous Orders link pill
             fetchWcOrdersForPhone(normalizedPhone, (wcRes) => {
