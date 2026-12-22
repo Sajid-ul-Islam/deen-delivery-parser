@@ -217,6 +217,50 @@ function initActionHandlers() {
     showToast(`Exported ${currentRecords.length} records to Excel (.xlsx)!`);
   });
 
+  const btnConsOrderXlsx = document.getElementById("btn-export-cons-order-xlsx");
+  if (btnConsOrderXlsx) {
+    btnConsOrderXlsx.addEventListener("click", () => {
+      if (!currentRecords.length) return;
+      const sorted = [...currentRecords].sort((a, b) => {
+        const oa = String(a["Order ID"] || "").trim();
+        const ob = String(b["Order ID"] || "").trim();
+        const na = parseInt((oa.match(/\d+/) || ["0"])[0], 10);
+        const nb = parseInt((ob.match(/\d+/) || ["0"])[0], 10);
+        if (na !== nb) return na - nb;
+        return oa.localeCompare(ob, undefined, { numeric: true, sensitivity: "base" });
+      });
+
+      const rows = sorted.map((r, idx) => ({
+        "#": idx + 1,
+        "Consignment ID": String(r["Consignment ID"] || "").trim(),
+        "Order ID": String(r["Order ID"] || "").trim()
+      }));
+
+      const todayStr = new Date().toISOString().split("T")[0];
+      const fname = `consignment_orders_${todayStr}.xlsx`;
+      if (typeof XLSX !== "undefined" && XLSX.utils && typeof XLSX.writeFile === "function") {
+        const ws = XLSX.utils.json_to_sheet(rows);
+        ws["!cols"] = [{ wch: 6 }, { wch: 22 }, { wch: 16 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Consignments");
+        XLSX.writeFile(wb, fname);
+        showToast(`Exported ${rows.length} sorted Consignment + Order IDs (.xlsx)!`);
+      } else {
+        const csvLines = ["#,Consignment ID,Order ID", ...rows.map(x => `${x["#"]},"${x["Consignment ID"].replace(/"/g, '""')}","${x["Order ID"].replace(/"/g, '""')}"`)];
+        const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fname.replace(/\.xlsx$/, ".csv");
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${rows.length} sorted Consignment + Order IDs (.csv)!`);
+      }
+    });
+  }
+
   document.getElementById("btn-export-csv").addEventListener("click", () => {
     if (!currentRecords.length) return;
     const todayStr = new Date().toISOString().split("T")[0];
