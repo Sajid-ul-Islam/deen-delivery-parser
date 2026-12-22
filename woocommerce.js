@@ -6546,6 +6546,149 @@
     });
   }
 
+  /**
+   * Single Order Add/Edit Address Normalizer & 1-Click WhatsApp Customer Fill
+   * Ensures WooCommerce orders have clean, Pathao-ready Name, Phone, Address, City, Postcode & District.
+   */
+  function initWooCommerceOrderAddressHelper() {
+    if (typeof document === "undefined" || !document.body) return;
+    const orderDataBox = document.querySelector("#order_data, .wc-order-data-row, .order_data_column_container");
+    if (!orderDataBox) return;
+    if (document.getElementById("deen-wc-order-helper-bar")) return;
+
+    const hasAddrFields = document.querySelector("#_billing_address_1, #_shipping_address_1, input[name='_billing_address_1'], input[name='_shipping_address_1']");
+    if (!hasAddrFields) return;
+
+    const bar = document.createElement("div");
+    bar.id = "deen-wc-order-helper-bar";
+    bar.style.cssText = "display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 12px 0;padding:8px 12px;background:#fff7ed;border:1px solid #fdba74;border-left:4px solid #ea580c;border-radius:6px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;";
+    bar.innerHTML = `
+      <span style="font-weight:700;color:#9a3412;">DEEN Order Helper:</span>
+      <button type="button" id="deen-wc-btn-clean-order-addr" class="button button-secondary" style="font-size:11.5px;">✨ Clean Address &amp; Name</button>
+      <button type="button" id="deen-wc-btn-fill-from-wa" class="button button-primary" style="display:none;font-size:11.5px;background:#047857;border-color:#065f46;">📥 Fill from WhatsApp</button>
+      <span id="deen-wc-order-helper-status" style="font-size:11.5px;font-weight:600;color:#15803d;"></span>
+    `;
+
+    orderDataBox.insertBefore(bar, orderDataBox.firstChild);
+
+    const setStatusMsg = (msg) => {
+      const st = bar.querySelector("#deen-wc-order-helper-status");
+      if (!st) return;
+      st.textContent = msg;
+      setTimeout(() => { if (st && st.textContent === msg) st.textContent = ""; }, 4000);
+    };
+
+    const setField = (selectors, val) => {
+      if (val === undefined || val === null) return false;
+      let changed = false;
+      selectors.forEach(sel => {
+        const el = document.querySelector(sel);
+        if (el && el.value !== val) {
+          el.value = val;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+          changed = true;
+        }
+      });
+      return changed;
+    };
+
+    const openEditSections = () => {
+      document.querySelectorAll("#order_data a.edit_address").forEach(a => {
+        const col = a.closest(".order_data_column");
+        const editDiv = col ? col.querySelector(".edit_address") : null;
+        if (editDiv && editDiv.style.display === "none") {
+          try { a.click(); } catch (e) {}
+        }
+      });
+    };
+
+    const cleanBtn = bar.querySelector("#deen-wc-btn-clean-order-addr");
+    if (cleanBtn) {
+      cleanBtn.addEventListener("click", () => {
+        openEditSections();
+        let updates = 0;
+
+        ["billing", "shipping"].forEach(prefix => {
+          const fnEl = document.querySelector(`#_${prefix}_first_name, input[name='_${prefix}_first_name']`);
+          const lnEl = document.querySelector(`#_${prefix}_last_name, input[name='_${prefix}_last_name']`);
+          const phEl = document.querySelector(`#_${prefix}_phone, input[name='_${prefix}_phone']`);
+          const a1El = document.querySelector(`#_${prefix}_address_1, input[name='_${prefix}_address_1']`);
+          const a2El = document.querySelector(`#_${prefix}_address_2, input[name='_${prefix}_address_2']`);
+
+          const fullName = [fnEl ? fnEl.value : "", lnEl ? lnEl.value : ""].filter(Boolean).join(" ").trim();
+          const cleanName = fullName ? normalizeCustomerName(fullName) : "";
+          if (cleanName && cleanName !== fullName) {
+            const parts = cleanName.split(/\s+/);
+            if (fnEl) { fnEl.value = parts[0] || ""; fnEl.dispatchEvent(new Event("change", { bubbles: true })); updates++; }
+            if (lnEl) { lnEl.value = parts.slice(1).join(" "); lnEl.dispatchEvent(new Event("change", { bubbles: true })); }
+          }
+
+          if (phEl && phEl.value) {
+            const normPh = normalizeBDPhone(phEl.value);
+            if (normPh && normPh !== phEl.value) {
+              phEl.value = normPh;
+              phEl.dispatchEvent(new Event("change", { bubbles: true }));
+              updates++;
+            }
+          }
+
+          const rawAddr = [a1El ? a1El.value : "", a2El ? a2El.value : ""].filter(Boolean).join(", ").trim();
+          if (rawAddr) {
+            const cleanAddr = normalizeAddressForPathao(rawAddr).replace(/[,.\s-]+$/, "").trim();
+            const parsed = typeof _parser.parseBDAddress === "function" ? _parser.parseBDAddress(rawAddr) : null;
+            if (a1El && cleanAddr && cleanAddr !== a1El.value) {
+              a1El.value = cleanAddr;
+              a1El.dispatchEvent(new Event("input", { bubbles: true }));
+              a1El.dispatchEvent(new Event("change", { bubbles: true }));
+              updates++;
+            }
+            if (parsed && !parsed.isDefaulted) {
+              if (parsed.zone && setField([`#_${prefix}_city`, `input[name='_${prefix}_city']`], parsed.zone)) updates++;
+              if (parsed.postcode && setField([`#_${prefix}_postcode`, `input[name='_${prefix}_postcode']`], parsed.postcode)) updates++;
+              if (parsed.district && typeof getISOCodeFromDistrict === "function") {
+                const iso = getISOCodeFromDistrict(parsed.district);
+                if (iso && setField([`#_${prefix}_state`, `select[name='_${prefix}_state']`], iso)) updates++;
+              }
+            }
+          }
+        });
+
+        setStatusMsg(updates > 0 ? `✅ Cleaned ${updates} field(s) for Pathao!` : "✨ Address & Name already clean");
+      });
+    }
+
+    const fillWaBtn = bar.querySelector("#deen-wc-btn-fill-from-wa");
+    if (fillWaBtn && isExtensionValid() && typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.get(["deen_last_wa_customer"], (res) => {
+        const cust = res && res.deen_last_wa_customer;
+        if (!cust || (!cust.phone && !cust.address)) return;
+        if (cust.savedAt && (Date.now() - cust.savedAt > 24 * 60 * 60 * 1000)) return;
+        fillWaBtn.style.display = "inline-block";
+        fillWaBtn.textContent = `📥 Fill from WhatsApp (${cust.name || cust.phone})`;
+
+        fillWaBtn.addEventListener("click", () => {
+          openEditSections();
+          const nameParts = (cust.name || "").trim().split(/\s+/).filter(Boolean);
+          const first = nameParts[0] || "";
+          const last = nameParts.slice(1).join(" ");
+
+          ["billing", "shipping"].forEach(prefix => {
+            if (first) setField([`#_${prefix}_first_name`, `input[name='_${prefix}_first_name']`], first);
+            setField([`#_${prefix}_last_name`, `input[name='_${prefix}_last_name']`], last);
+            if (cust.phone) setField([`#_${prefix}_phone`, `input[name='_${prefix}_phone']`], cust.phone);
+            if (cust.address) setField([`#_${prefix}_address_1`, `input[name='_${prefix}_address_1']`], cust.address);
+            if (cust.zone) setField([`#_${prefix}_city`, `input[name='_${prefix}_city']`], cust.zone);
+            if (cust.postcode) setField([`#_${prefix}_postcode`, `input[name='_${prefix}_postcode']`], cust.postcode);
+            if (cust.isoCode) setField([`#_${prefix}_state`, `select[name='_${prefix}_state']`], cust.isoCode);
+          });
+
+          setStatusMsg(`✅ Filled ${cust.name || cust.phone}${cust.district ? " (" + cust.district + ")" : ""}!`);
+        });
+      });
+    }
+  }
+
   function init() {
     if (!isExtensionValid()) return;
 
@@ -6558,6 +6701,7 @@
       initBulkDispatchBar();
       injectOrderPreviewModalActions();
       injectGlobalPhoneAndSkuCopyButtons();
+      initWooCommerceOrderAddressHelper();
       initPathaoPluginAddressNormalizer();
       checkInPageUpdateNotice();
       initWordPressAdminAutoSync();
@@ -6585,6 +6729,7 @@
             injectSingleOrderPageButton();
             injectOrderPreviewModalActions();
             injectGlobalPhoneAndSkuCopyButtons();
+            initWooCommerceOrderAddressHelper();
             initPathaoPluginAddressNormalizer();
           } catch (err) {
             if (!isExtensionValid() && observer) {

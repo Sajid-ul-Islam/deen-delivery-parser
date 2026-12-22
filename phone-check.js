@@ -2100,6 +2100,90 @@
             wcPill.style.cssText = "display:none;align-items:center;gap:3px;height:18px;padding:0 6px;border-radius:9999px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-size:10.5px;font-weight:700;text-decoration:none;line-height:1;";
             wrap.appendChild(wcPill);
 
+            // Save customer details from this WhatsApp message for 1-click WooCommerce order entry
+            const saveWcBtn = document.createElement("button");
+            saveWcBtn.type = "button";
+            saveWcBtn.className = "deen-wa-save-wc-btn";
+            saveWcBtn.textContent = "+WC";
+            saveWcBtn.title = "Save Name, Phone & Address from this message for 1-click WooCommerce Order Fill";
+            saveWcBtn.style.cssText = "display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9999px;border:1px solid #fdba74;background:#fff7ed;color:#c2410c;font-size:10.5px;font-weight:700;cursor:pointer;line-height:1;";
+            saveWcBtn.addEventListener("click", (e) => {
+              if (e && typeof e.preventDefault === "function") e.preventDefault();
+              if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+
+              const msgContainer = (parent.closest && (parent.closest("[data-pre-plain-text]") || parent.closest(".copyable-text") || parent.closest(".message-in, .message-out"))) || parent.parentElement || parent;
+              const fullMsgText = ((msgContainer && (msgContainer.innerText || msgContainer.textContent)) || raw || "")
+                .replace(/\b\d{1,2}:\d{2}\s*(?:am|pm)?\b/gi, "")
+                .trim();
+
+              const lines = fullMsgText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+              let guessedName = "";
+              const addrLines = [];
+              for (const line of lines) {
+                const cleanedLine = line.replace(PHONE_CANDIDATE_RX, "").trim();
+                if (!cleanedLine) continue;
+                if (/^(?:name|নাম)\s*[:ঃ-]/i.test(line)) {
+                  guessedName = line.replace(/^(?:name|নাম)\s*[:ঃ-]\s*/i, "").trim();
+                  continue;
+                }
+                if (/^(?:address|ঠিকানা|addr)\s*[:ঃ-]/i.test(line)) {
+                  addrLines.push(line.replace(/^(?:address|ঠিকানা|addr)\s*[:ঃ-]\s*/i, "").trim());
+                  continue;
+                }
+                if (!guessedName && lines.length >= 2 && cleanedLine.length >= 3 && cleanedLine.length <= 40 && !/[0-9০-৯]/.test(cleanedLine) && !/road|house|sector|block|thana|zilla|village|গ্রাম|রোড|বাসা/i.test(cleanedLine)) {
+                  guessedName = cleanedLine;
+                } else {
+                  addrLines.push(cleanedLine);
+                }
+              }
+
+              if (!guessedName) {
+                const headerTitle = document.querySelector("#main header span[title], #main header span[dir='auto']");
+                const hTxt = headerTitle ? (headerTitle.textContent || "").trim() : "";
+                if (hTxt && !PHONE_CANDIDATE_RX.test(hTxt) && !/last seen|online|typing/i.test(hTxt)) {
+                  guessedName = hTxt;
+                }
+              }
+
+              const normName = typeof _parser.normalizeCustomerName === "function" ? (_parser.normalizeCustomerName(guessedName) || guessedName) : guessedName;
+              const rawAddr = addrLines.join(", ") || fullMsgText.replace(PHONE_CANDIDATE_RX, "").trim();
+              const cleanAddr = typeof _parser.normalizeDisplayAddress === "function"
+                ? (_parser.normalizeDisplayAddress(rawAddr, normName) || rawAddr)
+                : rawAddr;
+              const parsed = typeof _parser.parseBDAddress === "function" ? _parser.parseBDAddress(rawAddr || cleanAddr) : null;
+              const isoCode = (parsed && parsed.district && typeof _parser.getISOCodeFromDistrict === "function")
+                ? _parser.getISOCodeFromDistrict(parsed.district)
+                : "";
+
+              const payload = {
+                name: normName,
+                phone: normalizedPhone,
+                address: cleanAddr,
+                district: (parsed && parsed.district) || "",
+                zone: (parsed && parsed.zone) || "",
+                postcode: (parsed && parsed.postcode) || "",
+                isoCode: isoCode || "",
+                savedAt: Date.now()
+              };
+
+              if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+                chrome.storage.local.set({ deen_last_wa_customer: payload }, () => {
+                  saveWcBtn.textContent = "✓ Saved";
+                  saveWcBtn.style.background = "#dcfce7";
+                  saveWcBtn.style.borderColor = "#86efac";
+                  saveWcBtn.style.color = "#15803d";
+                  showWAMiniToast(`Saved for WooCommerce: ${payload.name || normalizedPhone}${payload.district ? " (" + payload.district + ")" : ""}`);
+                  setTimeout(() => {
+                    saveWcBtn.textContent = "+WC";
+                    saveWcBtn.style.background = "#fff7ed";
+                    saveWcBtn.style.borderColor = "#fdba74";
+                    saveWcBtn.style.color = "#c2410c";
+                  }, 1800);
+                });
+              }
+            });
+            wrap.appendChild(saveWcBtn);
+
             if (parent.insertBefore) {
               parent.insertBefore(wrap, tn.nextSibling);
             } else {
