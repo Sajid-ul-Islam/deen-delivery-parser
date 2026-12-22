@@ -2357,15 +2357,15 @@
     curY += totalsBoxHeight + 14;
 
     // 5. Call to Action / Bengali Confirmation Prompt
-    const ctaBoxHeight = isStockIssue ? 58 : 44;
-    ctx.fillStyle = "#f8fafc";
+    const ctaBoxHeight = (isStockIssue || isAskAdvance) ? 58 : 44;
+    ctx.fillStyle = isAskAdvance ? "#fef2f2" : "#f8fafc";
     roundRect(ctx, 24, curY, width - 48, ctaBoxHeight, 6, true, false);
-    ctx.strokeStyle = "#e2e8f0";
+    ctx.strokeStyle = isAskAdvance ? "#fca5a5" : "#e2e8f0";
     roundRect(ctx, 24, curY, width - 48, ctaBoxHeight, 6, false, true);
 
     // Vector speech bubble icon in DEEN Orange
     const bubbleX = 38;
-    const bubbleY = curY + (isStockIssue ? 12 : 9);
+    const bubbleY = curY + ((isStockIssue || isAskAdvance) ? 12 : 9);
     if (typeof ctx.save === "function") {
       ctx.save();
       ctx.fillStyle = "#FF6000";
@@ -2437,16 +2437,41 @@
       ctx.font = "10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
       ctx.fillStyle = "#64748b";
       ctx.fillText("DEEN Commerce  •  100% Authentic Products  •  deencommerce.com", bubbleX + 22, curY + 50);
+    } else if (isAskAdvance) {
+      const ratePart = (typeof details.successRate === "number" && details.successRate < 100)
+        ? ` (${details.successRate}%)`
+        : "";
+      const payNum = (cfg.bkashNumber && cfg.bkashNumber !== "01XXXXXXXXX") ? cfg.bkashNumber : "01952700500";
+      const advLine1 = `আপনার পার্সেল রিসিভ রেশিও কম${ratePart} হওয়ায় অগ্রিম ডেলিভারি চার্জ প্রযোজ্য।`;
+      const advLine2 = `বিকাশ পেমেন্ট (${payNum}) থেকে পেমেন্ট করে TrxID বা স্ক্রিনশট শেয়ার করুন।`;
+      const maxCtaW = width - (bubbleX + 22) - 34;
+
+      const fitAdvLine = (txt) => {
+        let out = txt;
+        if (ctx.measureText && ctx.measureText(out).width > maxCtaW) {
+          while (ctx.measureText(out + "...").width > maxCtaW && out.length > 10) {
+            out = out.slice(0, -1);
+          }
+          out += "...";
+        }
+        return out;
+      };
+
+      ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#991b1b";
+      ctx.fillText(fitAdvLine(advLine1), bubbleX + 22, curY + 19);
+
+      ctx.font = "10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#7f1d1d";
+      ctx.fillText(fitAdvLine(advLine2), bubbleX + 22, curY + 35);
+
+      ctx.font = "10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#64748b";
+      ctx.fillText("DEEN Commerce  •  100% Authentic Products  •  deencommerce.com", bubbleX + 22, curY + 50);
     } else {
       ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
       ctx.fillStyle = "#0f172a";
-      ctx.fillText(
-        isAskAdvance
-          ? "বিকাশ পেমেন্ট অপশন থেকে পেমেন্ট করে TrxID বা স্ক্রিনশট শেয়ার করুন"
-          : "অর্ডারটি কনফার্ম করতে দয়া করে রিপ্লাই দিন: হ্যাঁ / কনফার্ম",
-        bubbleX + 22,
-        curY + 19
-      );
+      ctx.fillText("অর্ডারটি কনফার্ম করতে দয়া করে রিপ্লাই দিন: হ্যাঁ / কনফার্ম", bubbleX + 22, curY + 19);
 
       ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
       ctx.fillStyle = "#475569";
