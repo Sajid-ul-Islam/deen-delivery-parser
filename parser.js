@@ -2382,7 +2382,9 @@ function normalizeAddressForPathao(rawAddress) {
   //     Runs AFTER email stripping and preserves short abbreviations (Rd., No., H., Sec., St.)
   addr = addr
     .replace(/([A-Za-z\u0980-\u09FF]{3,})\s*\.\s*(?=[A-Za-z\u0980-\u09FF])/g, "$1, ")
-    .replace(/\s+\.(?=[A-Za-z\u0980-\u09FF])/g, ", ");
+    .replace(/\s+\.(?=[A-Za-z\u0980-\u09FF])/g, ", ")
+    .replace(/\bDhaka\s+(?:Metropolitan|Metro(?:\s+City)?)\b/gi, "Dhaka")
+    .replace(/ঢাকা\s*(?:মেট্রোপলিটন|মেট্রো)/g, "ঢাকা");
 
   // 4. Standardize common abbreviations & labels in English (strict word boundaries \b)
   addr = addr.replace(/\b(?:House(?:\s*(?:no|num|number))?|Hse|Hous|Hs|H)[\s#.:/-]+([a-zA-Z0-9/-]+)\b/gi, "House $1");
@@ -2659,7 +2661,9 @@ function normalizeDisplayAddress(rawAddress, customerName) {
   //     Runs AFTER email stripping and preserves short abbreviations (Rd., No., H., Sec., St.)
   text = text
     .replace(/([A-Za-z\u0980-\u09FF]{3,})\s*\.\s*(?=[A-Za-z\u0980-\u09FF])/g, "$1, ")
-    .replace(/\s+\.(?=[A-Za-z\u0980-\u09FF])/g, ", ");
+    .replace(/\s+\.(?=[A-Za-z\u0980-\u09FF])/g, ", ")
+    .replace(/\bDhaka\s+(?:Metropolitan|Metro(?:\s+City)?)\b/gi, "Dhaka")
+    .replace(/ঢাকা\s*(?:মেট্রোপলিটন|মেট্রো)/g, "ঢাকা");
 
   // 4. Standardize common abbreviations & labels in English (strict word boundaries \b)
   text = text.replace(/\b(?:House(?:\s*(?:no|num|number))?|Hse|Hous|Hs|H)[\s#.:/-]+([a-zA-Z0-9/-]+)\b/gi, "House $1");
