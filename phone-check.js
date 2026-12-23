@@ -2046,6 +2046,7 @@
     const PHONE_CANDIDATE_RX = /(?:(?:\+?88\s*0|0088\s*0|\+?৮৮\s*০)\s*)?(?:0?1[3-9](?:[\s.-]*\d){8}|০?১[৩-৯](?:[\s.-]*[০-৯]){8})/;
     const ORDER_CANDIDATE_RX = /(?:(?:order|অর্ডার)\s*(?:no\.?|id|#|:)?\s*#?|#)([0-9০-৯]{4,}(?:\s+[cswCSW])?)\b/i;
 
+    const SIDEBAR_SKIP_SELECTOR = "#pane-side, #side, [data-testid='chat-list'], [data-testid='pane-side'], [data-testid='chatlist-header'], [data-testid='chat-list-search'], [aria-label='Chat list']";
     const textNodes = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
     let node;
@@ -2059,7 +2060,7 @@
       const parent = tn.parentElement;
       if (!parent || SKIP_TAGS.has(parent.tagName)) return;
       if (parent.isContentEditable) return;
-      if (parent.closest && parent.closest("[contenteditable='true'], .deen-wa-copy-btn, .deen-wa-inline-meta, button, a.deen-wa-inline-wc-pill")) return;
+      if (parent.closest && parent.closest(`${SIDEBAR_SKIP_SELECTOR}, [contenteditable='true'], .deen-wa-copy-btn, .deen-wa-inline-meta, button, a.deen-wa-inline-wc-pill`)) return;
 
       const raw = tn.nodeValue.trim();
       if (raw.length > 350) return;
