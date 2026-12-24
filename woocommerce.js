@@ -2332,7 +2332,10 @@
     ctx.fillStyle = (isAskAdvance || isStockIssue) ? "#7f1d1d" : "#475569";
     let codSubtitle = "Pay upon receiving your parcel";
     if (isStockIssue) {
-      codSubtitle = `${stockAvailCount} available • ${stockUnavailCount} unavailable • Choose alternative or confirm remaining`;
+      const hasRemaining = preparedItems.length > 1 && stockAvailCount > 0;
+      codSubtitle = hasRemaining
+        ? `${stockAvailCount} available • ${stockUnavailCount} unavailable • Choose alternative or confirm remaining`
+        : `${stockAvailCount} available • ${stockUnavailCount} unavailable • Please choose an alternative product`;
     } else if (isAskAdvance) {
       const payNum = (cfg.bkashNumber && cfg.bkashNumber !== "01XXXXXXXXX") ? cfg.bkashNumber : "01952700500";
       codSubtitle = `bKash Payment: ${payNum} • Share TrxID/Screenshot • Remaining COD: ৳${remainingCodAfterAdv}`;
@@ -2412,7 +2415,10 @@
           : "টি এই মুহূর্তে পাঠানো সম্ভব হচ্ছে না।";
       }
       const line1 = `আন্তরিকভাবে দুঃখিত, স্যার। এই "${productLabel}" ${reasonPhrase}`;
-      const line2 = "অনুগ্রহ করে অন্য একটি প্রোডাক্ট পছন্দ করে অর্ডারটি কনফার্ম করুন অথবা আপনি চাইলে আমরা শুধুমাত্র বাকি পণ্যগুলো পাঠিয়ে দিতে পারি।";
+      const hasRemaining = preparedItems.length > 1 && stockAvailCount > 0;
+      const line2 = hasRemaining
+        ? "অনুগ্রহ করে অন্য একটি প্রোডাক্ট পছন্দ করে অর্ডারটি কনফার্ম করুন অথবা আপনি চাইলে আমরা শুধুমাত্র বাকি পণ্যগুলো পাঠিয়ে দিতে পারি।"
+        : "অনুগ্রহ করে এই প্রোডাক্টটি রিপ্লেস করে অন্য একটি প্রোডাক্ট পছন্দ করে অর্ডারটি কনফার্ম করুন।";
       const maxCtaW = width - (bubbleX + 22) - 34;
 
       const fitLine = (txt) => {
@@ -3135,11 +3141,15 @@
             const fee = isOutside ? (Number(config.outsideDhakaFee) || 90) : (Number(config.insideDhakaFee) || 50);
             const updatedCod = avail.length > 0 ? Math.round(availSub + (availSub >= (Number(config.freeShippingThreshold) || 2500) ? 0 : fee)) : 0;
             const orderRef = details.orderId ? ` (অর্ডার #${details.orderId})` : "";
+            const hasRemaining = sd.items.length > 1 && avail.length > 0;
+            const actionLine = hasRemaining
+              ? `অনুগ্রহ করে অন্য একটি প্রোডাক্ট পছন্দ করে অর্ডারটি কনফার্ম করুন অথবা আপনি চাইলে আমরা শুধুমাত্র বাকি পণ্যগুলো পাঠিয়ে দিতে পারি।`
+              : `অনুগ্রহ করে এই প্রোডাক্টটি রিপ্লেস করে অন্য একটি প্রোডাক্ট পছন্দ করে অর্ডারটি কনফার্ম করুন।`;
             textarea.value = [
               `আসসালামু আলাইকুম${details.name ? " " + details.name : ""}!`,
               `আন্তরিকভাবে দুঃখিত, স্যার।${orderRef} এই ${uNames || "প্রোডাক্ট"} ${phrase}`,
-              `অনুগ্রহ করে অন্য একটি প্রোডাক্ট পছন্দ করে অর্ডারটি কনফার্ম করুন অথবা আপনি চাইলে আমরা শুধুমাত্র বাকি পণ্যগুলো পাঠিয়ে দিতে পারি।`,
-              avail.length > 0 ? `অবশিষ্ট পণ্যের আপডেটেড COD: ৳${updatedCod}` : ""
+              actionLine,
+              hasRemaining ? `অবশিষ্ট পণ্যের আপডেটেড COD: ৳${updatedCod}` : ""
             ].filter(Boolean).join("\n\n");
             textarea.dataset.userEdited = "true";
             showWCToast("WhatsApp message updated with Stock Update Notice!");
