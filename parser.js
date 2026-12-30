@@ -3891,9 +3891,10 @@ function normalizeCustomerAndOrderData(rawDetails) {
   if (finalSubtotal && Number(finalSubtotal) > 0) {
     const subNum = Number(finalSubtotal);
     const codNum = Number(finalCod || 0);
-    const meetsFreeThreshold = subNum > freeThreshold || subNum >= 2500;
+    const meetsFreeThreshold = subNum >= freeThreshold;
+    const hasExplicitShippingCharge = codNum > subNum;
 
-    isFreeShipping = isForceFree || (meetsFreeThreshold && (hasFreeSignal || codNum === subNum || !finalCod || codNum === 0));
+    isFreeShipping = isForceFree || (!hasExplicitShippingCharge && meetsFreeThreshold && (hasFreeSignal || codNum === subNum || !finalCod || codNum === 0));
     realDeliveryFee = isFreeShipping ? 0 : standardDeliveryFee;
 
     if (isFreeShipping) {

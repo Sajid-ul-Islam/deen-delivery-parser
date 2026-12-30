@@ -663,11 +663,12 @@
       const isOutside = (parsed.district && !parsed.district.toLowerCase().includes("dhaka")) ||
                         (address && !address.toLowerCase().includes("dhaka"));
 
-      const isFreeShipping = /class=['"][^'"]*shipping[^'"]*['"][\s\S]*?(?:free\s*shipping|free\s*delivery|ফ্রি\s*শিপিং|ফ্রি\s*ডেলিভারি|বিনামূল্যে)/i.test(rawHtml) ||
+      const shippingSectionMatches = rawHtml.match(/<(?:tr|tbody)[^>]*?(?:id=['"]order_shipping_line_items['"]|class=['"][^'"]*\bshipping\b[^'"]*['"])[^>]*>[\s\S]*?<\/(?:tr|tbody)>/gi) || [];
+      const shippingSectionHtml = shippingSectionMatches.join(" ");
+      const isFreeShipping = (shippingSectionHtml && /free\s*shipping|free\s*delivery|ফ্রি\s*শিপিং|ফ্রি\s*ডেলিভারি|বিনামূল্যে/i.test(shippingSectionHtml)) ||
                              /via\s+(?:Free\s*shipping|Free\s*delivery)/i.test(rawHtml) ||
                              /name=['"](?:shipping_method_title|shipping_method)[^'"]*['"][^>]*value=['"][^'"]*(?:free_shipping|free shipping|free delivery)/i.test(rawHtml) ||
-                             /method_id=['"](?:free_shipping|free_delivery)['"]/i.test(rawHtml) ||
-                             /free\s*shipping/i.test(rawHtml);
+                             /method_id=['"](?:free_shipping|free_delivery)['"]/i.test(rawHtml);
 
       return {
         orderId: resolvedOrderId,
@@ -2215,7 +2216,10 @@
 
     curY += 4;
     // Subtotal & Delivery Fee breakdown row (Free shipping only if product cost >= 2500 or merchant force override)
-    const isFree = details.isFreeShipping === true || (details.deliveryFee === 0 && (Number(details.subtotal) >= (Number(cfg.freeShippingThreshold) || 2500) || details.forceFreeShipping === true));
+    const rawSubForFree = Number(details.subtotal) || 0;
+    const rawCodForFree = Number(details.cod) || 0;
+    const hasChargedShipping = rawSubForFree > 0 && rawCodForFree > rawSubForFree;
+    const isFree = details.forceFreeShipping === true || (!hasChargedShipping && (details.isFreeShipping === true || (details.deliveryFee === 0 && rawSubForFree >= (Number(cfg.freeShippingThreshold) || 2500))));
     const isOutside = details.isOutsideDhaka;
     let feeCalc = isFree ? 0 : (isOutside ? (Number(cfg.outsideDhakaFee) || 90) : (Number(cfg.insideDhakaFee) || 50));
     ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
