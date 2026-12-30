@@ -2318,6 +2318,139 @@
     }
   }
 
+  function isDialerAgentPage() {
+    if (typeof window === "undefined" || !window.location) return false;
+    const host = (window.location.hostname || "").toLowerCase();
+    const path = (window.location.pathname || "").toLowerCase();
+    const isDialer = path.includes("/dialer/agent") &&
+           (host === "202.51.191.181" || host === "dl3.pendulummotion.com" || host.endsWith(".pendulummotion.com"));
+    const isDeenOrderInfo = path.includes("/order-info") &&
+           (host === "deencommerce.com" || host.endsWith(".deencommerce.com"));
+    return isDialer || isDeenOrderInfo;
+  }
+
+  function injectDialerPhoneCopyButtons() {
+    if (typeof document === "undefined" || !document.body || !isDialerAgentPage()) return;
+
+    const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+    const CHECK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+    const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "INPUT", "TEXTAREA", "SELECT", "OPTION", "BUTTON", "SVG", "PATH"]);
+    const PHONE_RX = /(?:(?:\+?88\s*0|0088\s*0|\+?৮৮\s*০)\s*)?(?:0?1[3-9](?:[\s.-]*\d){8}|০?১[৩-৯](?:[\s.-]*[০-৯]){8})/;
+
+    const showMiniToast = (msg) => {
+      let t = document.getElementById("deen-dialer-copy-toast");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "deen-dialer-copy-toast";
+        t.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:999999;background:#0f172a;color:#ffffff;padding:7px 14px;border-radius:20px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,0.25);pointer-events:none;";
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(t._hideTimer);
+      t._hideTimer = setTimeout(() => { if (t) t.style.display = "none"; }, 1800);
+    };
+
+    const makeBtn = (getPhone) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "deen-dialer-phone-copy-btn";
+      btn.setAttribute("aria-label", "Copy phone number");
+      btn.title = "Copy phone number";
+      btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-width:22px;min-height:22px;margin-left:5px;padding:0;border:1px solid #cbd5e1;border-radius:4px;background:#ffffff;color:#475569;cursor:pointer;vertical-align:middle;line-height:1;flex-shrink:0;";
+      btn.innerHTML = COPY_SVG;
+      btn.addEventListener("click", (e) => {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+        const phoneVal = typeof getPhone === "function" ? getPhone() : getPhone;
+        if (!phoneVal) return;
+        const done = () => {
+          btn.innerHTML = CHECK_SVG;
+          btn.style.borderColor = "#86efac";
+          btn.style.background = "#f0fdf4";
+          showMiniToast(`Copied: ${phoneVal}`);
+          setTimeout(() => {
+            btn.innerHTML = COPY_SVG;
+            btn.style.borderColor = "#cbd5e1";
+            btn.style.background = "#ffffff";
+          }, 1500);
+        };
+        if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(phoneVal).then(done).catch(() => {});
+        } else {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = phoneVal;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            done();
+          } catch (err) {}
+        }
+      });
+      return btn;
+    };
+
+    // 1. Plain-text BD phone numbers in tables, spans, divs, labels
+    if (typeof document.createTreeWalker === "function" && typeof NodeFilter !== "undefined") {
+      const textNodes = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node && node.nodeValue && node.nodeValue.trim()) textNodes.push(node);
+      }
+      textNodes.forEach(tn => {
+        const parent = tn.parentElement;
+        if (!parent || SKIP_TAGS.has(parent.tagName)) return;
+        if (parent.closest && parent.closest(".deen-dialer-phone-copy-btn, button, [contenteditable='true']")) return;
+        if (parent.dataset && parent.dataset.deenDialerPhoneCopy === "true") return;
+        const m = tn.nodeValue.match(PHONE_RX);
+        if (!m) return;
+        const phoneVal = normalizeBDPhone(m[0]);
+        if (!phoneVal) return;
+        if (parent.dataset) parent.dataset.deenDialerPhoneCopy = "true";
+        const btn = makeBtn(phoneVal);
+        if (parent.insertBefore) {
+          parent.insertBefore(btn, tn.nextSibling);
+        } else {
+          parent.appendChild(btn);
+        }
+      });
+    }
+
+    // 2. Input fields containing a BD phone number (common in agent dialer lead forms)
+    document.querySelectorAll("input[type='text'], input[type='tel'], input:not([type])").forEach(inp => {
+      if (!inp || (inp.dataset && inp.dataset.deenDialerInputCopy === "true")) return;
+      const val = (inp.value || "").trim();
+      const phoneVal = normalizeBDPhone(val);
+      if (!phoneVal) return;
+      if (inp.dataset) inp.dataset.deenDialerInputCopy = "true";
+      const btn = makeBtn(() => normalizeBDPhone((inp.value || "").trim()) || (inp.value || "").trim());
+      if (inp.parentNode && inp.parentNode.insertBefore) {
+        inp.parentNode.insertBefore(btn, inp.nextSibling);
+      }
+    });
+  }
+
+  function initDialerCopyObserver() {
+    if (!isDialerAgentPage()) return;
+    try { injectDialerPhoneCopyButtons(); } catch (e) {}
+    if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+      let timer = null;
+      const obs = new MutationObserver(() => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          try { injectDialerPhoneCopyButtons(); } catch (e) {}
+        }, 250);
+      });
+      obs.observe(document.body || document.documentElement, { childList: true, subtree: true });
+    }
+  }
+
   // Initialize listeners
   function init() {
     if (!isExtensionValid()) return;
@@ -2328,6 +2461,7 @@
     if (oldHeaderBadge) oldHeaderBadge.remove();
     initWhatsAppQueue();
     initWhatsAppCopyObserver();
+    initDialerCopyObserver();
   }
 
   if (document.readyState === "loading") {

@@ -6569,6 +6569,36 @@
         el.appendChild(btn);
       }
     });
+
+    // 3. Plain-text BD phone numbers inside WooCommerce Cart Abandonment Recovery (#wcar-admin-app)
+    const wcarRoot = scope.querySelector ? scope.querySelector("#wcar-admin-app, .ca-page-content--wrapper") : null;
+    if (wcarRoot && typeof document.createTreeWalker === "function" && typeof NodeFilter !== "undefined") {
+      const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "INPUT", "TEXTAREA", "SELECT", "OPTION", "BUTTON", "SVG", "PATH"]);
+      const PHONE_RX = /(?:(?:\+?88\s*0|0088\s*0|\+?৮৮\s*০)\s*)?(?:0?1[3-9](?:[\s.-]*\d){8}|০?১[৩-৯](?:[\s.-]*[০-৯]){8})/;
+      const textNodes = [];
+      const walker = document.createTreeWalker(wcarRoot, NodeFilter.SHOW_TEXT, null);
+      let tn;
+      while ((tn = walker.nextNode())) {
+        if (tn && tn.nodeValue && tn.nodeValue.trim()) textNodes.push(tn);
+      }
+      textNodes.forEach(node => {
+        const parent = node.parentElement;
+        if (!parent || SKIP_TAGS.has(parent.tagName)) return;
+        if (parent.closest && parent.closest("button, a[href^='tel:'], .deen-inline-phone-copy-btn, .deen-inline-copy-btn, [contenteditable='true']")) return;
+        if (parent.dataset && parent.dataset.deenWcarPhoneCopy === "true") return;
+        const m = node.nodeValue.match(PHONE_RX);
+        if (!m) return;
+        const phoneVal = normalizeBDPhone(m[0]);
+        if (!phoneVal) return;
+        if (parent.dataset) parent.dataset.deenWcarPhoneCopy = "true";
+        const btn = makeBtn(phoneVal, `Copy phone ${phoneVal}`, "deen-inline-phone-copy-btn");
+        if (parent.insertBefore) {
+          parent.insertBefore(btn, node.nextSibling);
+        } else if (typeof parent.appendChild === "function") {
+          parent.appendChild(btn);
+        }
+      });
+    }
   }
 
   /**
@@ -6714,6 +6744,536 @@
     }
   }
 
+  // =========================================================================
+  // WooCommerce Cart Abandonment Recovery — Detailed Report Screenshot Tool
+  // =========================================================================
+
+  function isAbandonedCartDetailedReportPage() {
+    if (typeof window !== "undefined" && window.location && window.location.href) {
+      const href = window.location.href;
+      if (href.includes("page=woo-cart-abandonment-recovery") && href.includes("path=detailed-report")) {
+        return true;
+      }
+    }
+    if (typeof document !== "undefined" && document.querySelector) {
+      return Boolean(document.querySelector("#wcar-admin-app .detailed-report, .ca-page-content--wrapper.detailed-report"));
+    }
+    return false;
+  }
+
+  function findAbandonedCartCardByHeading(headingText) {
+    if (typeof document === "undefined" || !document.querySelectorAll) return null;
+    const target = String(headingText || "").trim().toLowerCase();
+    const headings = document.querySelectorAll("#wcar-admin-app h2, .ca-page-content--wrapper h2, h2");
+    for (const h of headings) {
+      if ((h.textContent || "").trim().toLowerCase() === target) {
+        let cur = h.parentElement;
+        for (let i = 0; i < 4 && cur; i++) {
+          const cls = cur.className || "";
+          if (typeof cls === "string" && cls.includes("rounded-xl") && cls.includes("bg-white")) {
+            return cur;
+          }
+          cur = cur.parentElement;
+        }
+        return h.parentElement && h.parentElement.parentElement ? h.parentElement.parentElement : h.parentElement;
+      }
+    }
+    return null;
+  }
+
+  function extractAbandonedCartDetails(rootDoc) {
+    const doc = rootDoc || (typeof document !== "undefined" ? document : null);
+    if (!doc) return null;
+
+    let reportId = "";
+    if (typeof window !== "undefined" && window.location && window.location.search) {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        reportId = params.get("id") || "";
+      } catch (e) {}
+    }
+
+    const cleanVal = (raw) => {
+      const v = String(raw || "").replace(/\u00a0/g, " ").trim();
+      return (!v || v === "—" || v === "-") ? "" : v;
+    };
+
+    const parseMoney = (raw) => {
+      const ascii = bengaliToAsciiDigits(String(raw || ""));
+      const m = ascii.match(/[\d,]+(?:\.\d+)?/);
+      return m ? Math.round(parseFloat(m[0].replace(/,/g, ""))).toString() : "0";
+    };
+
+    // 1. User Address Details card
+    const readLabeledParagraphs = (container) => {
+      const out = {};
+      if (!container || !container.querySelectorAll) return out;
+      const ps = container.querySelectorAll("p");
+      for (const p of ps) {
+        const labelEl = p.querySelector("span");
+        if (!labelEl) continue;
+        const label = (labelEl.textContent || "").replace(/:$/, "").trim().toLowerCase();
+        const fullText = (p.textContent || "").replace(labelEl.textContent || "", "").trim();
+        out[label] = cleanVal(fullText);
+      }
+      return out;
+    };
+
+    let name = "";
+    let phone = "";
+    let email = "";
+    let address = "";
+    const addrCard = findAbandonedCartCardByHeading("User Address Details");
+    if (addrCard && addrCard.querySelectorAll) {
+      const cols = addrCard.querySelectorAll("div.flex-1");
+      let billing = {};
+      let shipping = {};
+      for (const col of cols) {
+        const h3 = col.querySelector("h3");
+        const title = h3 ? (h3.textContent || "").trim().toLowerCase() : "";
+        if (title.includes("billing")) billing = readLabeledParagraphs(col);
+        else if (title.includes("shipping")) shipping = readLabeledParagraphs(col);
+      }
+      name = billing["full name"] || shipping["full name"] || "";
+      email = billing["contact email"] || shipping["contact email"] || "";
+      const rawPhone = billing["contact number"] || shipping["contact number"] || "";
+      phone = normalizeBDPhone(rawPhone) || rawPhone;
+
+      const street1 = billing["street address 1"] || shipping["street address 1"] || "";
+      const street2 = billing["street address 2"] || shipping["street address 2"] || "";
+      const countryCity = (billing["country, city"] || shipping["country, city"] || "")
+        .replace(/^BD\s*,?\s*/i, "").trim();
+      const zip = billing["zip code"] || shipping["zip code"] || "";
+      address = [street1, street2, countryCity, zip].filter(Boolean).join(", ");
+    }
+
+    // 2. User Order Details card
+    const items = [];
+    let discount = "0";
+    let others = "0";
+    let shipping = "0";
+    let cartTotal = "0";
+    const orderCard = findAbandonedCartCardByHeading("User Order Details");
+    const table = (orderCard && orderCard.querySelector && orderCard.querySelector('table[aria-label="Items in the cart"], table')) ||
+                  (doc.querySelector && doc.querySelector('table[aria-label="Items in the cart"]'));
+
+    if (table && table.querySelectorAll) {
+      const rows = table.querySelectorAll("tbody tr");
+      for (const tr of rows) {
+        const tds = tr.querySelectorAll("td");
+        if (!tds || tds.length < 2) continue;
+        const nameSpan = tds[0].querySelector("span") || tds[0];
+        const rawTitle = (nameSpan.textContent || "").replace(/\s+/g, " ").trim();
+        if (!rawTitle) continue;
+
+        let itemName = rawTitle;
+        let sku = "";
+        const skuMatch = rawTitle.match(/\s*\(([A-Za-z0-9._-]{4,})\)\s*$/);
+        if (skuMatch) {
+          sku = skuMatch[1];
+          itemName = rawTitle.slice(0, skuMatch.index).trim();
+        }
+
+        const qtyRaw = tds[1] ? bengaliToAsciiDigits(tds[1].textContent || "") : "1";
+        const qty = Math.max(1, parseInt(qtyRaw, 10) || 1);
+        const unitPrice = tds[2] ? parseMoney(tds[2].textContent) : "0";
+        const total = tds[3] ? parseMoney(tds[3].textContent) : (Number(unitPrice) * qty).toString();
+
+        items.push({ name: itemName, sku, qty, unitPrice, total });
+      }
+    }
+
+    const dl = (orderCard && orderCard.querySelector && orderCard.querySelector("dl")) || null;
+    if (dl && dl.querySelectorAll) {
+      const dts = dl.querySelectorAll("dt");
+      for (const dt of dts) {
+        const label = (dt.textContent || "").replace(/:$/, "").trim().toLowerCase();
+        const dd = dt.nextElementSibling;
+        const val = dd ? parseMoney(dd.textContent) : "0";
+        if (label === "discount") discount = val;
+        else if (label === "others") others = val;
+        else if (label === "shipping") shipping = val;
+        else if (label.includes("cart total") || label === "total") cartTotal = val;
+      }
+    }
+
+    const subtotalNum = items.reduce((sum, it) => sum + (Number(it.total) || (Number(it.unitPrice) * (Number(it.qty) || 1))), 0);
+    const totalNum = Number(cartTotal) > 0 ? Number(cartTotal) : (subtotalNum + Number(shipping) + Number(others) - Number(discount));
+
+    return {
+      reportId,
+      name,
+      phone,
+      email,
+      address,
+      items,
+      subtotal: Math.round(subtotalNum).toString(),
+      discount,
+      others,
+      shipping,
+      total: Math.round(totalNum).toString()
+    };
+  }
+
+  function buildAbandonedCartMessage(details) {
+    const names = (details && Array.isArray(details.items) ? details.items : [])
+      .map(it => (it.name || "").trim())
+      .filter(Boolean);
+    const productLabel = names.length > 0 ? names.join(", ") : "প্রোডাক্ট";
+    const noun = names.length > 1 ? "প্রোডাক্টগুলো" : "প্রোডাক্টটি";
+    return `স্যার, দেখতে পাচ্ছি "${productLabel}" এই ${noun} কার্টে এ্যাড করে অর্ডার কনফার্ম করেন নি, কোনো ইস্যু ফেস করেছেন কিনা কাইন্ডলি জানাবেন। আপনি চাইলে অর্ডারটা কনফার্ম করে দিতে পারি।`;
+  }
+
+  function renderAbandonedCartScreenshotCanvas(details, config) {
+    const d = details || {};
+    const cfg = Object.assign({}, DEFAULT_QUICK_REPLY_CONFIG, config || {});
+    const items = Array.isArray(d.items) && d.items.length > 0
+      ? d.items
+      : [{ name: "Selected Product", sku: "", qty: 1, unitPrice: d.subtotal || d.total || "0", total: d.subtotal || d.total || "0" }];
+
+    const msgText = buildAbandonedCartMessage(Object.assign({}, d, { items }));
+
+    const scale = 2;
+    const width = 560;
+    const itemRowH = 40;
+    const estLines = Math.min(5, Math.max(2, Math.ceil(msgText.length / 68)));
+    const ctaHeight = 40 + (estLines * 17);
+    const baseHeight = 250;
+    const height = baseHeight + (items.length * itemRowH) + ctaHeight;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+
+    const ctx = canvas.getContext("2d");
+    if (ctx.scale) ctx.scale(scale, scale);
+
+    // Pure white background
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
+
+    // Top DEEN Orange accent bar
+    ctx.fillStyle = "#FF6000";
+    ctx.fillRect(0, 0, width, 6);
+
+    // Brand Logo Box
+    const logoX = 24;
+    const logoY = 20;
+    const logoSize = 42;
+    ctx.fillStyle = "#FF6000";
+    roundRect(ctx, logoX, logoY, logoSize, logoSize, 8, true, false);
+    if (typeof Image !== "undefined" && typeof ctx.drawImage === "function" && DEEN_LOGO_BASE64) {
+      const logoImg = new Image();
+      logoImg.src = DEEN_LOGO_BASE64;
+      if (logoImg.complete && logoImg.naturalWidth > 0) {
+        try { ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize); } catch (e) {}
+      } else {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("D", logoX + logoSize / 2, logoY + 28);
+        ctx.textAlign = "left";
+      }
+    } else {
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("D", logoX + logoSize / 2, logoY + 28);
+      ctx.textAlign = "left";
+    }
+
+    // Store Title & Cart ID
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(cfg.storeName || "DEEN Commerce", 78, 38);
+
+    const dateStr = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    ctx.fillStyle = "#64748b";
+    ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(`${d.reportId ? "Cart #" + d.reportId + "  •  " : ""}Date: ${dateStr}`, 78, 56);
+
+    // Top-right badge
+    ctx.font = "bold 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    const badgeText = "CART FOLLOW-UP";
+    const badgeW = ctx.measureText ? Math.max(106, ctx.measureText(badgeText).width + 20) : 114;
+    const badgeX = width - 24 - badgeW;
+    ctx.fillStyle = "#fff7ed";
+    roundRect(ctx, badgeX, 24, badgeW, 24, 12, true, false);
+    ctx.strokeStyle = "#c2410c";
+    ctx.lineWidth = 1;
+    roundRect(ctx, badgeX, 24, badgeW, 24, 12, false, true);
+    ctx.fillStyle = "#9a3412";
+    ctx.textAlign = "center";
+    ctx.fillText(badgeText, badgeX + badgeW / 2, 39);
+    ctx.textAlign = "left";
+
+    // Divider
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(24, 78, width - 48, 1);
+
+    // Customer Details
+    let curY = 98;
+    ctx.fillStyle = "#c2410c";
+    ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText("CUSTOMER DETAILS", 24, curY);
+    curY += 18;
+
+    ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText(`Name: ${d.name || "Customer"}`, 24, curY);
+    ctx.fillStyle = "#c2410c";
+    ctx.fillText(`Phone: ${d.phone || "N/A"}`, 290, curY);
+    curY += 18;
+
+    if (d.address) {
+      ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#475569";
+      const maxAddrW = width - 48;
+      let addrLine = `Address: ${d.address}`;
+      if (ctx.measureText && ctx.measureText(addrLine).width > maxAddrW) {
+        while (ctx.measureText(addrLine + "...").width > maxAddrW && addrLine.length > 12) {
+          addrLine = addrLine.slice(0, -1);
+        }
+        addrLine += "...";
+      }
+      ctx.fillText(addrLine, 24, curY);
+      curY += 18;
+    }
+
+    // Items Table Header
+    curY += 6;
+    ctx.fillStyle = "#f8fafc";
+    roundRect(ctx, 24, curY, width - 48, 28, 4, true, false);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    roundRect(ctx, 24, curY, width - 48, 28, 4, false, true);
+
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText("PRODUCT / ITEM", 36, curY + 18);
+    ctx.textAlign = "center";
+    ctx.fillText("QTY", 415, curY + 18);
+    ctx.textAlign = "right";
+    ctx.fillText("PRICE", width - 36, curY + 18);
+    ctx.textAlign = "left";
+    curY += 36;
+
+    // Item Rows
+    items.forEach(it => {
+      ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#0f172a";
+      const maxNameW = 350;
+      let label = it.name || "Product";
+      if (ctx.measureText && ctx.measureText(label).width > maxNameW) {
+        while (ctx.measureText(label + "...").width > maxNameW && label.length > 10) {
+          label = label.slice(0, -1);
+        }
+        label += "...";
+      }
+      ctx.fillText(label, 36, curY + 12);
+
+      if (it.sku) {
+        ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillStyle = "#c2410c";
+        ctx.fillText(`SKU: ${it.sku}`, 36, curY + 26);
+      }
+
+      ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#475569";
+      ctx.textAlign = "center";
+      ctx.fillText(`x ${it.qty || 1}`, 415, curY + 12);
+
+      ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#0f172a";
+      ctx.textAlign = "right";
+      ctx.fillText(`৳${it.total || it.unitPrice || "0"}`, width - 36, curY + 12);
+      ctx.textAlign = "left";
+
+      curY += itemRowH;
+    });
+
+    // Totals summary row
+    curY += 2;
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(24, curY, width - 48, 1);
+    curY += 18;
+
+    const parts = [];
+    if (Number(d.subtotal) > 0) parts.push(`Subtotal: ৳${d.subtotal}`);
+    if (Number(d.discount) > 0) parts.push(`Discount: -৳${d.discount}`);
+    if (Number(d.shipping) > 0) parts.push(`Shipping: ৳${d.shipping}`);
+    const prefix = parts.join("  •  ");
+    const totalLabel = `Total: ৳${d.total || d.subtotal || "0"}`;
+
+    ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillStyle = "#475569";
+    ctx.fillText(prefix ? `${prefix}  •  ` : "", 36, curY);
+    const prefW = ctx.measureText ? ctx.measureText(prefix ? `${prefix}  •  ` : "").width : 0;
+
+    ctx.font = "bold 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    const totalW = ctx.measureText ? ctx.measureText(totalLabel).width : 72;
+    const pillX = 36 + prefW;
+    ctx.fillStyle = "#fef2f2";
+    roundRect(ctx, pillX - 5, curY - 12, totalW + 10, 17, 4, true, false);
+    ctx.strokeStyle = "#fca5a5";
+    ctx.lineWidth = 1;
+    roundRect(ctx, pillX - 5, curY - 12, totalW + 10, 17, 4, false, true);
+    ctx.fillStyle = "#b91c1c";
+    ctx.fillText(totalLabel, pillX, curY);
+
+    curY += 20;
+
+    // Bengali Follow-up Callout Box
+    ctx.fillStyle = "#fff7ed";
+    roundRect(ctx, 24, curY, width - 48, ctaHeight, 6, true, false);
+    ctx.strokeStyle = "#fdba74";
+    ctx.lineWidth = 1.2;
+    roundRect(ctx, 24, curY, width - 48, ctaHeight, 6, false, true);
+
+    // Orange speech bubble icon
+    const bubbleX = 38;
+    const bubbleY = curY + 14;
+    if (typeof ctx.save === "function") {
+      ctx.save();
+      ctx.fillStyle = "#FF6000";
+      roundRect(ctx, bubbleX, bubbleY, 15, 11, 2.5, true, false);
+      ctx.beginPath();
+      ctx.moveTo(bubbleX + 3, bubbleY + 11);
+      ctx.lineTo(bubbleX + 1, bubbleY + 15);
+      ctx.lineTo(bubbleX + 6, bubbleY + 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(bubbleX + 3.5, bubbleY + 3.5, 8, 1.5);
+      ctx.fillRect(bubbleX + 3.5, bubbleY + 6.5, 5, 1.5);
+      ctx.restore();
+    }
+
+    // Word-wrap the Bengali message cleanly inside the box
+    ctx.font = "bold 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillStyle = "#0f172a";
+    const textX = bubbleX + 24;
+    const maxW = width - textX - 36;
+    const words = msgText.split(/\s+/);
+    const lines = [];
+    let currentLine = "";
+    for (const w of words) {
+      const testLine = currentLine ? `${currentLine} ${w}` : w;
+      if (ctx.measureText && ctx.measureText(testLine).width > maxW && currentLine) {
+        lines.push(currentLine);
+        currentLine = w;
+      } else {
+        currentLine = testLine;
+      }
+    }
+    if (currentLine) lines.push(currentLine);
+
+    lines.slice(0, 5).forEach((ln, idx) => {
+      ctx.fillText(ln, textX, curY + 21 + (idx * 17));
+    });
+
+    // Footer brand line
+    ctx.font = "10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillStyle = "#64748b";
+    ctx.fillText(`${cfg.storeName || "DEEN Commerce"}  •  100% Authentic Products  •  deencommerce.com`, textX, curY + ctaHeight - 10);
+
+    return canvas;
+  }
+
+  function injectAbandonedCartScreenshotButton() {
+    if (typeof document === "undefined" || !isAbandonedCartDetailedReportPage()) return;
+    if (document.getElementById("deen-abandoned-cart-actions")) return;
+
+    const orderCard = findAbandonedCartCardByHeading("User Order Details") ||
+                      findAbandonedCartCardByHeading("User Address Details");
+    if (!orderCard) return;
+
+    const headerRow = orderCard.querySelector("h2") ? orderCard.querySelector("h2").parentElement : null;
+    if (!headerRow) return;
+
+    const container = headerRow.parentElement && headerRow.parentElement.className &&
+                      typeof headerRow.parentElement.className === "string" &&
+                      headerRow.parentElement.className.includes("justify-between")
+      ? headerRow.parentElement
+      : headerRow;
+
+    if (container && container.style) {
+      container.style.display = "flex";
+      container.style.alignItems = "center";
+      container.style.justifyContent = "space-between";
+      container.style.flexWrap = "wrap";
+      container.style.gap = "8px";
+    }
+
+    const actions = document.createElement("div");
+    actions.id = "deen-abandoned-cart-actions";
+    actions.style.cssText = "display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;";
+
+    const shotBtn = document.createElement("button");
+    shotBtn.type = "button";
+    shotBtn.id = "deen-btn-abandoned-screenshot";
+    shotBtn.textContent = "📸 Take Screenshot";
+    shotBtn.title = "Copy Abandoned Cart follow-up screenshot (2x PNG) to clipboard";
+    shotBtn.style.cssText = "background:#ea580c;color:#ffffff;border:1px solid #c2410c;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;line-height:1.2;";
+    shotBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const details = extractAbandonedCartDetails();
+      getQuickReplyConfig((cfg) => {
+        const canvas = renderAbandonedCartScreenshotCanvas(details, cfg);
+        const orig = shotBtn.textContent;
+        copyCanvasScreenshotToClipboard(canvas, () => {
+          shotBtn.textContent = "✓ Copied!";
+          shotBtn.style.background = "#15803d";
+          shotBtn.style.borderColor = "#166534";
+          showWCToast("📸 Abandoned Cart screenshot copied to clipboard!");
+          setTimeout(() => {
+            shotBtn.textContent = orig;
+            shotBtn.style.background = "#ea580c";
+            shotBtn.style.borderColor = "#c2410c";
+          }, 1800);
+        });
+      });
+    });
+
+    const dlBtn = document.createElement("button");
+    dlBtn.type = "button";
+    dlBtn.id = "deen-btn-abandoned-download";
+    dlBtn.textContent = "⬇ PNG";
+    dlBtn.title = "Download Abandoned Cart follow-up PNG";
+    dlBtn.style.cssText = "background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;line-height:1.2;";
+    dlBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const details = extractAbandonedCartDetails();
+      getQuickReplyConfig((cfg) => {
+        const canvas = renderAbandonedCartScreenshotCanvas(details, cfg);
+        downloadCanvasScreenshot(canvas, `Abandoned_Cart_${details.reportId || "followup"}.png`);
+      });
+    });
+
+    const waBtn = document.createElement("button");
+    waBtn.type = "button";
+    waBtn.id = "deen-btn-abandoned-whatsapp";
+    waBtn.textContent = "💬 WhatsApp";
+    waBtn.title = "Copy Bengali follow-up message & open WhatsApp";
+    waBtn.style.cssText = "background:#15803d;color:#ffffff;border:1px solid #166534;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;line-height:1.2;";
+    waBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const details = extractAbandonedCartDetails();
+      const msg = buildAbandonedCartMessage(details);
+      injectWhatsAppMessage(msg, { phone: details.phone });
+    });
+
+    actions.appendChild(shotBtn);
+    actions.appendChild(dlBtn);
+    actions.appendChild(waBtn);
+    container.appendChild(actions);
+  }
+
   function init() {
     if (!isExtensionValid()) return;
 
@@ -6723,6 +7283,7 @@
       injectCustomerRatingColumn();
       injectTableActionButtons();
       injectSingleOrderPageButton();
+      injectAbandonedCartScreenshotButton();
       initBulkDispatchBar();
       injectOrderPreviewModalActions();
       injectGlobalPhoneAndSkuCopyButtons();
@@ -6752,6 +7313,7 @@
             injectCustomerRatingColumn();
             injectTableActionButtons();
             injectSingleOrderPageButton();
+            injectAbandonedCartScreenshotButton();
             injectOrderPreviewModalActions();
             injectGlobalPhoneAndSkuCopyButtons();
             initWooCommerceOrderAddressHelper();
@@ -6861,7 +7423,12 @@
       getDistrictFromPostcode: typeof getDistrictFromPostcode !== "undefined" ? getDistrictFromPostcode : (typeof require !== "undefined" ? require("./parser.js").getDistrictFromPostcode : null),
       BD_POSTCODE_RANGES: typeof BD_POSTCODE_RANGES !== "undefined" ? BD_POSTCODE_RANGES : (typeof require !== "undefined" ? require("./parser.js").BD_POSTCODE_RANGES : []),
       extractCredentialsFromDOM,
-      initWordPressAdminAutoSync
+      initWordPressAdminAutoSync,
+      isAbandonedCartDetailedReportPage,
+      extractAbandonedCartDetails,
+      buildAbandonedCartMessage,
+      renderAbandonedCartScreenshotCanvas,
+      injectAbandonedCartScreenshotButton
     };
   }
 })();
